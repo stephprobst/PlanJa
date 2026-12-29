@@ -12,40 +12,76 @@ export function useProject(standalone?: Plan) {
   const [positions, setPositions] = useState<Layout>(standalone?.layout ?? {})
   const [connection, setConnection] = useState('')
   const [failure, setFailure] = useState('')
+  const [undo, setUndo] = useState<Layout>()
   const revision = useRef('')
+  const generated = useRef<Layout>({})
   const pending = useRef(Promise.resolve())
-  const finishDrag = useRef<() => void>(() => {})
+  const finishDrag = useRef<((cancel: boolean) => void) | null>(null)
   const request = useRef(0)
   const blocked = useRef(false)
 
   // Keep the revision from the start of the drag, even if a file changes
   // while the pointer is down. A stale drop must reach the conflict check.
   function beginDrag() {
+    finishDrag.current?.(true)
     const dragging = new Promise<void>((resolve) => {
-      finishDrag.current = resolve
+      finishDrag.current = (cancel) => {
+        finishDrag.current = null
+        if (cancel) setPositions(positions)
+        resolve()
+      }
     })
     pending.current = pending.current.then(() => dragging)
   }
 
-  const save = useCallback((changes: Layout, reset = false) => {
-    finishDrag.current()
+  useEffect(() => {
+    if (standalone || paused) return
+    // React Flow can skip drag stop when a second finger starts a pinch.
+    // Capture before it stops propagation, but give a normal drop time to save.
+    function ended(event: Event) {
+      if (event.type === 'blur' && event.target !== window) return
+      const finish = finishDrag.current
+      if (!finish) return
+      window.setTimeout(() => {
+        if (finishDrag.current === finish) finish(true)
+      }, 0)
+    }
+    const events = ['mouseup', 'touchend', 'touchcancel', 'blur']
+    for (const event of events) window.addEventListener(event, ended, true)
+    return () => {
+      for (const event of events) window.removeEventListener(event, ended, true)
+      finishDrag.current?.(true)
+    }
+  }, [standalone, paused])
+
+  const save = useCallback((changes: Layout, reset = false, previous?: Layout) => {
+    finishDrag.current?.(false)
+    setUndo(undefined)
     // Finish earlier drops before using the revision they returned.
-    pending.current = pending.current.then(async () => {
+    const write = pending.current.then(async () => {
       if (blocked.current) return
       try {
         const response = await api('layout', {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ positions: changes, revision: revision.current, reset }),
+          body: JSON.stringify({
+            positions: changes,
+            generated: reset ? undefined : generated.current,
+            revision: revision.current,
+            reset,
+          }),
         })
         const result = await response.json()
         if (!response.ok) throw new Error(result.detail || 'Check layout.yaml.')
         revision.current = result.revision
+        generated.current = {}
+        if (pending.current === write) setUndo(previous)
       } catch (error) {
         blocked.current = true
         setFailure('Layout not saved. ' + (error instanceof Error ? error.message : 'Check the server.'))
       }
     })
+    pending.current = write
   }, [])
 
   useEffect(() => {
@@ -62,13 +98,22 @@ export function useProject(standalone?: Plan) {
         if (request.current !== current) return
         if (writes !== pending.current) return void refresh()
         setConnection('')
-        revision.current = data.revision
         if (data.config) {
-          const layout = place({ ...data, config: data.config })
+          // Keep unsaved cards in place across plan edits. A changed or
+          // deleted layout takes precedence over these temporary positions.
+          const previous = revision.current === data.revision ? generated.current : {}
+          const layout = place({ ...data, config: data.config, layout: { ...previous, ...data.layout } })
+          if (revision.current !== data.revision) setUndo(undefined)
+          else setUndo((saved) =>
+            saved && Object.keys(saved).length === data.cards.length &&
+            data.cards.every(({ id }) => Object.hasOwn(saved, id)) ? saved : undefined,
+          )
           setPositions(layout)
-          const added = Object.entries(layout).filter(([id]) => !Object.hasOwn(data.layout, id))
-          if (data.layoutValid && added.length) save(Object.fromEntries(added))
+          generated.current = Object.fromEntries(
+            Object.entries(layout).filter(([id]) => !Object.hasOwn(data.layout, id)),
+          )
         }
+        revision.current = data.revision
         setSnapshot(data)
       } catch {
         if (current === request.current)
@@ -100,7 +145,7 @@ export function useProject(standalone?: Plan) {
       request.current++
       clearTimeout(retry)
     }
-  }, [save, standalone, paused])
+  }, [standalone, paused])
 
-  return { timeline, snapshot, positions, setPositions, connection, failure, beginDrag, save }
+  return { timeline, snapshot, positions, setPositions, connection, failure, beginDrag, save, undo }
 }

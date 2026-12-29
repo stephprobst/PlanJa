@@ -1,3 +1,4 @@
+import os
 import secrets
 import shutil
 import socket
@@ -123,6 +124,98 @@ def test_racing_saves(client: httpx.Client, tmp_path: Path) -> None:
     assert before == (tmp_path / "project.yaml").read_bytes()
 
 
+def test_save_notifies_other_windows(client: httpx.Client) -> None:
+    client.headers["origin"] = str(client.base_url).rstrip("/")
+    revision = client.get("/api/snapshot").json()["revision"]
+    with client.stream("GET", "/api/events") as stream:
+        events = (line for line in stream.iter_lines() if line.startswith("data:"))
+        positions = {"API": [40, 20]}
+        saved = client.put(
+            "/api/layout", json={"revision": revision, "positions": positions}
+        )
+        assert saved.status_code == 200 and next(events)
+        current = client.get("/api/snapshot").json()
+        assert current["layout"] == positions
+        assert current["revision"] == saved.json()["revision"]
+
+
+@pytest.mark.parametrize(
+    "name", ["project.yaml", "config.yaml", "status.md", "layout.yaml"]
+)
+def test_watcher_retries_unreadable_file_without_another_edit(
+    client: httpx.Client, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    path = tmp_path / name
+    edits = {
+        "project.yaml": (tmp_path / "project.yaml")
+        .read_text()
+        .replace("Verify:", "Check:"),
+        "config.yaml": (tmp_path / "config.yaml")
+        .read_text()
+        .replace("width: 280", "width: 320"),
+        "status.md": "New notes",
+        "layout.yaml": "API: [2, 3]",
+    }
+    read = Path.read_bytes
+    locked = True
+
+    def intermittent(self: Path) -> bytes:
+        if self == path and locked:
+            raise OSError(5, "Drive unavailable")
+        return read(self)
+
+    monkeypatch.setattr(Path, "read_bytes", intermittent)
+    with client.stream("GET", "/api/events") as stream:
+        events = (line for line in stream.iter_lines() if line.startswith("data:"))
+        path.write_text(edits[name])
+        assert next(events)
+        failed = client.get("/api/snapshot").json()
+        assert failed["diagnostics"][0]["file"] == name
+        assert failed["cards"]
+        locked = False
+        assert next(events)
+        recovered = client.get("/api/snapshot").json()
+        assert not recovered["diagnostics"]
+        if name == "project.yaml":
+            assert recovered["cards"][-1]["id"] == "Check"
+        elif name == "config.yaml":
+            assert recovered["config"]["card"]["width"] == 320
+        elif name == "status.md":
+            assert recovered["statusMarkdown"] == "New notes"
+        else:
+            assert recovered["layout"] == {"API": [2, 3]}
+
+
+def test_watcher_catches_up_after_error(
+    client: httpx.Client, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    refresh = Project.refresh
+    failed = False
+
+    def fail_once(self: Project, files: set[str]) -> bool:
+        nonlocal failed
+        if not failed:
+            failed = True
+            raise OSError("Drive unavailable")
+        return refresh(self, files)
+
+    monkeypatch.setattr(Project, "refresh", fail_once)
+    with client.stream("GET", "/api/events") as stream:
+        events = (line for line in stream.iter_lines() if line.startswith("data:"))
+        notes = tmp_path / "status.md"
+        notes.write_text("First edit")
+        assert next(events)
+        issue = client.get("/api/snapshot").json()["diagnostics"][0]
+        assert "Live updates" in issue["message"]
+        assert next(events)
+        recovered = client.get("/api/snapshot").json()
+        assert recovered["statusMarkdown"] == "First edit"
+        assert not recovered["diagnostics"]
+        notes.write_text("Second edit")
+        assert next(events)
+        assert client.get("/api/snapshot").json()["statusMarkdown"] == "Second edit"
+
+
 def test_live_reload_and_recovery(client: httpx.Client, tmp_path: Path) -> None:
     path = tmp_path / "project.yaml"
     text = path.read_text()
@@ -214,6 +307,16 @@ def test_status_updates(client: httpx.Client, tmp_path: Path) -> None:
                 assert current["diagnostics"][0]["file"] == "status.md"
             else:
                 assert not current["diagnostics"]
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows executable search order")
+def test_history_ignores_git_in_current_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "git.exe").write_bytes(b"Not an executable")
+    monkeypatch.setenv("PATH", f".;{tmp_path}", prepend=os.pathsep)
+    assert History(tmp_path)._git("--version").startswith(b"git version")
 
 
 def test_history_is_optional(

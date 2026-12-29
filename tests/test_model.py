@@ -213,6 +213,36 @@ def test_invalid_yaml(tmp_path: Path, data: bytes) -> None:
         read_yaml(path)
 
 
+def test_read_retries_brief_project_lock(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    read = Path.read_bytes
+    attempts = 0
+
+    def locked_once(self: Path) -> bytes:
+        nonlocal attempts
+        if self == project:
+            attempts += 1
+            if attempts == 1:
+                raise PermissionError(13, "Access denied")
+        return read(self)
+
+    monkeypatch.setattr(Path, "read_bytes", locked_once)
+    assert load_plan(project.parent)["cards"]
+    assert attempts == 2
+
+
+def test_read_reports_file_check_error(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(self: Path) -> None:
+        raise OSError(5, "Drive unavailable")
+
+    monkeypatch.setattr(Path, "lstat", fail)
+    with pytest.raises(Invalid, match="project.yaml.*Drive unavailable"):
+        read_yaml(project)
+
+
 def test_refresh_does_not_replace_user_files(project: Path) -> None:
     plan = load_plan(project.parent)
     target = project.with_name("project.schema.json")
@@ -220,8 +250,16 @@ def test_refresh_does_not_replace_user_files(project: Path) -> None:
     with pytest.raises(Invalid, match="project.schema.json"):
         refresh_schemas(project.parent, plan)
     assert target.read_text() == "{}"
+
+
+def test_refresh_does_not_replace_symlinks(project: Path) -> None:
+    plan = load_plan(project.parent)
+    target = project.with_name("project.schema.json")
     target.unlink()
-    target.symlink_to(project)
+    try:
+        target.symlink_to(project)
+    except OSError:
+        pytest.skip("This system does not allow symlinks.")
     with pytest.raises(Invalid, match="project.schema.json"):
         refresh_schemas(project.parent, plan)
     assert target.is_symlink()

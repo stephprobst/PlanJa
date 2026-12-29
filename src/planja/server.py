@@ -2,6 +2,7 @@
 
 import asyncio
 import hashlib
+import logging
 import secrets
 from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
@@ -24,8 +25,9 @@ from .layout import (
     read_layout,
     save_layout,
 )
-from .model import Invalid, load_plan, read_status, refresh_schemas
+from .model import Invalid, Unreadable, load_plan, problem, read_status, refresh_schemas
 
+logger = logging.getLogger(__name__)
 PORT = 8765
 HOST = "127.0.0.1"
 STATIC = Path(__file__).with_name("static")
@@ -46,6 +48,7 @@ class Project:
         self.layout_issues: list[dict] = []
         self.status: str | None = None
         self.status_issues: list[dict] = []
+        self.retry_files: set[str] = set()
         self.lock = Lock()
 
     def _refresh_plan(self) -> None:
@@ -55,6 +58,8 @@ class Project:
             self.plan_issues = list(self.plan["diagnostics"])
         except Invalid as exc:
             self.plan_issues = exc.diagnostics
+            if isinstance(exc, Unreadable):
+                self.retry_files.update(PLAN_FILES)
             return
         try:
             refresh_schemas(self.directory, self.plan)
@@ -73,23 +78,36 @@ class Project:
 
     def refresh(self, files: set[str]) -> bool:
         with self.lock:
-            changed = bool(files & PLAN_FILES)
-            if changed:
+            # Timeout ticks retry only failed reads. Don't send another
+            # update for the same error on every tick.
+            files = files | self.retry_files
+            self.retry_files = set()
+            changed = False
+            if files & PLAN_FILES:
+                previous = self.plan_issues
                 self._refresh_plan()
+                changed = not self.retry_files or previous != self.plan_issues
             if "status.md" in files:
-                changed = True
                 try:
                     self.status = read_status(self.directory)
                     self.status_issues = []
+                    changed = True
                 except Invalid as exc:
-                    self.status = None
+                    if isinstance(exc, Unreadable):
+                        self.retry_files.add("status.md")
+                    else:
+                        self.status = None
+                    changed |= self.status_issues != exc.diagnostics
                     self.status_issues = exc.diagnostics
             if "layout.yaml" in files:
                 try:
                     positions, revision = read_layout(self.path)
                 except Invalid as exc:
+                    if isinstance(exc, Unreadable):
+                        self.retry_files.add("layout.yaml")
+                    changed |= self.layout_issues != exc.diagnostics
                     self.layout_issues = exc.diagnostics
-                    return True
+                    return changed
                 # A save through this server already updated the cached revision.
                 if self.layout_issues or revision != self.revision:
                     self.positions, self.revision = positions, revision
@@ -136,20 +154,42 @@ def create_app(
     suffix = "" if port == 80 else f":{port}"
     hosts = {HOST + suffix, "localhost" + suffix}
 
-    async def watch() -> None:
+    def notify() -> None:
         nonlocal updated
-        async for changes in awatch(
-            project.directory,
-            recursive=False,
-            watch_filter=lambda _, path: Path(path).name in WATCHED,
-            debounce=300,
-            step=90,
-            rust_timeout=500,
-        ):
-            files = {Path(path).name for _, path in changes}
-            if await asyncio.to_thread(project.refresh, files):
-                updated.set()
-                updated = asyncio.Event()
+        updated.set()
+        updated = asyncio.Event()
+
+    watch_failed = False
+
+    async def watch() -> None:
+        nonlocal watch_failed
+        while True:
+            try:
+                async for changes in awatch(
+                    project.directory,
+                    recursive=False,
+                    watch_filter=lambda _, path: Path(path).name in WATCHED,
+                    debounce=300,
+                    step=90,
+                    rust_timeout=500,
+                    yield_on_timeout=True,
+                ):
+                    if not changes and not watch_failed and not project.retry_files:
+                        continue
+                    # After a restart, catch up even if no more edits arrive.
+                    files = (
+                        WATCHED if watch_failed else {Path(p).name for _, p in changes}
+                    )
+                    changed = await asyncio.to_thread(project.refresh, files)
+                    if changed or watch_failed:
+                        watch_failed = False
+                        notify()
+            except Exception:
+                if not watch_failed:
+                    logger.exception("Could not watch the project. Retrying.")
+                    watch_failed = True
+                    notify()
+                await asyncio.sleep(1)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
@@ -201,8 +241,13 @@ def create_app(
         )
 
     @app.get("/api/snapshot")
-    def snapshot() -> JSONResponse:
-        return JSONResponse(project.snapshot())
+    async def snapshot() -> JSONResponse:
+        data = await asyncio.to_thread(project.snapshot)
+        if watch_failed:
+            data["diagnostics"].append(
+                problem(Path("Project"), "Live updates stopped. PlanJa will try again.")
+            )
+        return JSONResponse(data)
 
     @app.get("/api/history")
     def commits() -> list[dict[str, str]]:
@@ -222,9 +267,11 @@ def create_app(
         return JSONResponse(plan)
 
     @app.put("/api/layout")
-    def save(change: LayoutChange) -> dict[str, str]:
+    async def save(change: LayoutChange) -> dict[str, str]:
         try:
-            return {"revision": project.save(change)}
+            revision = await asyncio.to_thread(project.save, change)
+            notify()
+            return {"revision": revision}
         except (Conflict, Invalid) as exc:
             raise HTTPException(409, str(exc)) from exc
         except ValueError as exc:

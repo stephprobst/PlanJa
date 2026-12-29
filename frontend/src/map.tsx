@@ -10,7 +10,7 @@ import {
   type Edge,
   type EdgeProps,
 } from '@xyflow/react'
-import { Focus, Lock, LockOpen, Map as MapIcon, Maximize, Minus, Plus, Workflow } from 'lucide-react'
+import { Focus, Lock, LockOpen, Map as MapIcon, Maximize, Minus, Plus, Undo2, Workflow } from 'lucide-react'
 import { MapCard, type MapNode } from './cards'
 import { matches, type Layout, type Plan, type Settings } from './plan'
 
@@ -43,6 +43,7 @@ type Props = {
   beginDrag: () => void
   drag: (id: string, x: number, y: number, done: boolean) => void
   reset: () => void
+  undo?: () => void
   disabled: boolean
 }
 
@@ -59,6 +60,7 @@ export function MapView({
   beginDrag,
   drag,
   reset,
+  undo,
   disabled,
 }: Props) {
   const flow = useReactFlow()
@@ -155,7 +157,9 @@ export function MapView({
         }}
         onNodeDragStart={beginDrag}
         onNodeDrag={(_, node) => drag(node.id, node.position.x, node.position.y, false)}
-        onNodeDragStop={(_, node) => drag(node.id, node.position.x, node.position.y, true)}
+        onNodeDragStop={(event, node) => {
+          if (event.type !== 'touchcancel') drag(node.id, node.position.x, node.position.y, true)
+        }}
         onMove={(_, viewport) => setZoom(viewport.zoom)}
         onMoveEnd={(_, viewport) => change({ viewport })}
         attributionPosition="bottom-left"
@@ -226,6 +230,12 @@ export function MapView({
             <Workflow />
             <span className="caption">Auto layout</span>
           </button>
+          {undo && (
+            <button title="Undo auto layout" disabled={!canMove} onClick={undo}>
+              <Undo2 />
+              <span className="caption">Undo</span>
+            </button>
+          )}
         </div>
       )}
     </>

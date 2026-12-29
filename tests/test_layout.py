@@ -1,9 +1,10 @@
+import os
 from pathlib import Path
 
 import pytest
 
 from planja.layout import Conflict, LayoutChange, read_layout, save_layout
-from planja.model import Invalid
+from planja.model import Invalid, initialize, load_plan, refresh_schemas
 
 
 @pytest.mark.parametrize(
@@ -52,6 +53,52 @@ def test_external_edits_and_complete_reset(tmp_path: Path) -> None:
     assert path.read_text() == "API: [100, 200]"
 
 
+def test_generated_positions_only_fill_missing_cards(tmp_path: Path) -> None:
+    path = tmp_path / "layout.yaml"
+    path.write_text("A: [1, 2]")
+    change = LayoutChange(
+        revision=read_layout(path)[1],
+        positions={"B": (3, 4)},
+        generated={"Removed": (0, 0), "a": (0, 0), "B": (0, 0), "c": (5, 6)},
+    )
+    ids = {"a": "A", "b": "B", "c": "C"}
+    saved, revision = save_layout(path, change, ids)
+    assert saved == {"A": (1, 2), "B": (3, 4), "C": (5, 6)}
+    assert read_layout(path) == (saved, revision)
+    change.revision = revision
+    change.positions = {"Removed": (7, 8)}
+    with pytest.raises(ValueError):
+        save_layout(path, change, ids)
+
+
+def test_save_keeps_layout_comments(tmp_path: Path) -> None:
+    path = tmp_path / "layout.yaml"
+    path.write_text("# Plan\nApi: [1, 2] # Start here\nB:\n- 3 # x\n- 4 # y\n")
+    change = LayoutChange(
+        revision=read_layout(path)[1], positions={"API": (5, 6), "B": (7, 8)}
+    )
+    saved = save_layout(path, change, {"api": "API", "b": "B"})
+    assert read_layout(path) == saved
+    for comment in ("# Plan", "# Start here", "# x", "# y"):
+        assert comment in path.read_text()
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX file permissions")
+def test_replacements_keep_permissions(tmp_path: Path) -> None:
+    initialize(tmp_path)
+    path = tmp_path / "layout.yaml"
+    schema = tmp_path / "project.schema.json"
+    path.write_text("A: [1, 2]")
+    path.chmod(0o664)
+    schema.chmod(0o640)
+    change = LayoutChange(revision=read_layout(path)[1], positions={"A": (5, 6)})
+    save_layout(path, change, {"a": "A"})
+    (tmp_path / "project.yaml").write_text("{}")
+    refresh_schemas(tmp_path, load_plan(tmp_path))
+    assert path.stat().st_mode & 0o777 == 0o664
+    assert schema.stat().st_mode & 0o777 == 0o640
+
+
 def test_refuse_layout_symlink(tmp_path: Path) -> None:
     path = tmp_path / "layout.yaml"
     target = tmp_path / "other.yaml"
@@ -62,3 +109,47 @@ def test_refuse_layout_symlink(tmp_path: Path) -> None:
         pytest.skip("This system does not allow symlinks.")
     with pytest.raises(Invalid):
         read_layout(path)
+
+
+def test_retry_locked_read(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = tmp_path / "layout.yaml"
+    path.write_text("A: [1, 2]")
+    read = Path.read_bytes
+
+    def locked_once(self: Path) -> bytes:
+        monkeypatch.setattr(Path, "read_bytes", read)
+        raise PermissionError(13, "Access denied")
+
+    monkeypatch.setattr(Path, "read_bytes", locked_once)
+    assert read_layout(path)[0] == {"A": (1, 2)}
+
+
+@pytest.mark.parametrize("external_edit", [False, True])
+def test_retry_locked_layout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, external_edit: bool
+) -> None:
+    path = tmp_path / "layout.yaml"
+    path.write_text("A: [1, 2]")
+    change = LayoutChange(revision=read_layout(path)[1], positions={"A": (3, 4)})
+    replace = Path.replace
+    attempts = 0
+
+    def locked_once(self: Path, target: Path) -> Path:
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            if external_edit:
+                target.write_text("A: [5, 6]")
+            raise PermissionError(13, "Access denied")
+        return replace(self, target)
+
+    monkeypatch.setattr(Path, "replace", locked_once)
+    if external_edit:
+        with pytest.raises(Conflict):
+            save_layout(path, change, {"a": "A"})
+        assert attempts == 1 and read_layout(path)[0] == {"A": (5, 6)}
+    else:
+        saved = save_layout(path, change, {"a": "A"})
+        assert attempts == 2 and read_layout(path) == saved
+        assert saved[0] == {"A": (3, 4)}
+    assert list(tmp_path.iterdir()) == [path]
