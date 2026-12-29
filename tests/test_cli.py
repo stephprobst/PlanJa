@@ -1,9 +1,10 @@
 from pathlib import Path
 
 import pytest
+import uvicorn
 from typer.testing import CliRunner
 
-from planja.cli import app
+from planja.cli import _open_when_ready, app
 
 runner = CliRunner()
 
@@ -52,3 +53,27 @@ def test_validation_distinguishes_warnings_from_errors(tmp_path: Path) -> None:
         runner.invoke(app, ["run", "--no-browser", str(tmp_path / "missing")]).exit_code
         == 1
     )
+
+
+@pytest.mark.parametrize(
+    "manual,opened", [(True, False), (False, True), (False, False)]
+)
+def test_private_link_output(
+    manual: bool,
+    opened: bool,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    server = uvicorn.Server(uvicorn.Config("planja"))
+    server.started = True
+    link = "http://127.0.0.1:8765/#session=test"
+    attempts = []
+
+    def launch(url: str) -> bool:
+        attempts.append(url)
+        return opened
+
+    monkeypatch.setattr("planja.cli.webbrowser.open", launch)
+    _open_when_ready(server, link, manual)
+    assert attempts == ([] if manual else [link])
+    assert (link in capsys.readouterr().out) == (not opened)
