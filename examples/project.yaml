@@ -1,0 +1,44 @@
+# yaml-language-server: $schema=./project.schema.json
+Design:
+  title: Approve the design
+  description: Agree on the release scope.
+  owner: Alice
+  team: Platform
+  status: done
+API:
+  title: Publish the API
+  description: Publish the agreed interface.
+  owner: Ben
+  team: Platform
+  status: active
+  depends_on: [design]
+  effort_days: 5
+Migration:
+  title: Rehearse migration
+  description: Verify the rollback procedure.
+  owner: Cara
+  team: Operations
+  depends_on: [Design]
+  rollback_ready: false
+Review:
+  title: Security review
+  description: |
+    Review the **production** configuration.
+    - [x] Send the evidence
+    - [ ] Obtain written approval
+  owner: Alice
+  status: blocked  # Review scheduled for Friday
+  badges: [external, risk]
+  depends_on: [API]
+  issue: https://github.com/example/project/issues/142
+Release:
+  title: Deploy to production
+  description: Deploy the approved build.
+  owner: Cara
+  team: Operations
+  depends_on: [Review, Migration]
+Verify:
+  title: Verify the release
+  description: Check service health after deployment.
+  owner: Ben
+  depends_on: [Release]

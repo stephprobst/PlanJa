@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=./config.schema.json
+card:
+  width: 280
+  height: 160
+default_status: planned
+statuses:
+  planned: {label: Planned, color: "#64748B"}
+  active: {label: In progress, color: "#2563EB"}
+  blocked: {label: Blocked, color: "#B45309"}
+  done: {label: Done, color: "#15803D", completed: true}
+badges:
+  external: {label: External review, color: "#B45309"}
+  risk: {label: High risk, color: "#B91C1C"}
+fields:
+  owner:
+    type: string
+    required: true
+    show_in: both
+  team:
+    type: string
+    options: [Platform, Operations]
+    show_in: hidden
+  effort_days:
+    type: number
+    label: Estimated effort
+    unit: days
+    show_in: drawer
+  rollback_ready:
+    type: boolean
+    label: Rollback ready
+    show_in: card
+  issue:
+    type: url
+    label: GitHub issue
+    show_in: drawer
