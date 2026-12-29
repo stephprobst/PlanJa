@@ -1,58 +1,113 @@
 # PlanJa user guide
 
-## Create your first plan
+## Open the demo
 
-After [installing PlanJa](../CONTRIBUTING.md#install-from-source), run
+The demo follows a software release from design to deployment. After
+[installing PlanJa](../CONTRIBUTING.md#install-from-source), run
+
+```sh
+planja init demo
+planja run demo
+```
+
+If you already created the demo, just run `planja run demo`. Keep the map
+open in your browser and [`demo/project.yaml`](../examples/project.yaml)
+open in your editor.
+
+Click **Deploy to production**. Under **Depends on**, follow the link to
+**Security review** to see what still needs approval. Press **Esc** to close the drawer.
+
+If you use VS Code, install the **YAML** extension by Red Hat. Keep the
+first line of each YAML file so the editor can suggest fields and card IDs.
+
+## Add a deliverable
+
+Suppose the support team needs a briefing before you deploy. Add this
+card at the end of `project.yaml`, with `Briefing` at the left margin.
+
+```yaml
+Briefing:
+  title: Brief the support team
+  description: |
+    - [x] Draft the release notes
+    - [ ] Walk through the rollback plan
+  owner: Dana
+  status: active
+  depends_on: [API]
+```
+
+Under `Release`, replace the existing `depends_on` line to make the
+briefing a prerequisite alongside the review and migration.
+
+```yaml
+  depends_on: [Review, Migration, Briefing]
+```
+
+Save the file. Select **Fit map** if the new card is out of view. Hover
+over the briefing to trace **API → Briefing → Release**. Arrows point from
+a prerequisite to the work that needs it. Use card IDs in `depends_on` so
+you can change titles without breaking links.
+
+When Dana finishes, change `[ ]` to `[x]` in the file. The card still says
+**In progress** until you change its status from `active` to `done`.
+
+If a save introduces an error, PlanJa keeps the last valid map on screen.
+Check the message above the map, fix the file and save again.
+
+## Adapt the cards
+
+To filter work by launch phase, define a custom field. In
+[`demo/config.yaml`](../examples/config.yaml), add this entry under
+`fields`, aligned with `owner`.
+
+```yaml
+  phase:
+    type: string
+    label: Launch phase
+    options: [Pilot, Rollout]
+    show_in: drawer
+```
+
+Save the settings. In `project.yaml`, add `phase: Pilot` below
+`owner: Dana` at the same indentation. Save and click the briefing to see
+**Launch phase** in the drawer. You can now filter by **Pilot**. Change
+`show_in` to `both` to show the phase on the card too.
+
+## Keep meeting notes
+
+Create `demo/status.md` and open **Status** in the browser. Try a short
+update that records what the team decided and who will follow up.
+
+```markdown
+## Friday release
+
+**At risk.** We still need security approval.
+
+- [x] Dana briefed Support.
+- [ ] Alice will confirm approval by Thursday noon.
+
+**Decision** — Delay the release by one week if approval comes in late.
+```
+
+## Review earlier meetings
+
+If you use Git, commit `project.yaml`, `config.yaml`, `layout.yaml` and
+`status.md` together after each meeting. PlanJa saves card positions in
+`layout.yaml` when you move cards in the browser.
+
+Once you have a commit, reload the map. Open **Live · Working files**
+and pick a meeting to see the plan and notes as they were. Select
+**Back to live** to return to your edits.
+
+## Start your own project
+
+Press **Ctrl+C** to stop the demo. To start with an empty map, run
 
 ```sh
 planja init --empty launch
 planja run launch
 ```
 
-PlanJa opens an empty map in your browser. In your text editor, open
-`launch/project.yaml`. Keep the first line and replace `{}` with this plan.
-
-```yaml
-Review:
-  title: Security review
-  description: Check the release before launch.
-  owner: Alice
-  status: active
-
-Release:
-  title: Deploy to production
-  description: Roll out the approved version.
-  owner: Cara
-  depends_on: [Review]
-```
-
-Save the file. The arrow points from **Review** to **Release** because
-the release needs the review. Add more cards the same way, listing only
-their direct prerequisites in `depends_on`.
-
-Edit the file to change a card. Drag the card in the browser to move it.
-PlanJa saves positions separately in `layout.yaml`. If an edit breaks the
-plan, the last valid map stays visible while you fix the error.
-
-Press **Ctrl+C** in the terminal to stop PlanJa. Run `planja run launch`
-to reopen the plan.
-
-## Adapt the cards
-
-Edit [`config.yaml`](../examples/config.yaml) to change fields, statuses
-and badges. For example, under `fields` → `owner`, change `show_in: both`
-to `show_in: drawer`. Save, then click a card to see its owner.
-
-## Keep meeting notes
-
-Create `status.md` beside `project.yaml`. Write your notes in Markdown
-and select **Status** to see them alongside the map.
-
-## Review earlier meetings
-
-Commit `project.yaml`, `config.yaml`, `layout.yaml` and `status.md` together
-in Git after each meeting. The history picker appears once Git has a commit
-for the plan. Reload the page if you just created the repository.
-
-Choose a commit to open a read-only view. Select **Back to live** to see
-your latest edits.
+In `launch/project.yaml`, keep the first line and replace `{}` with your
+first card. You can reuse the briefing above. Leave out `depends_on`
+until you have a prerequisite to link to.
