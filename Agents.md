@@ -1,4 +1,4 @@
-# Working on Project Planner
+# Working on Project Planner / PlanJa
 
 - Work only in this repository. Get explicit permission before using other sites, contacting people or acting on anyone's behalf.
 - You are allowed to install dependencies listed in manifest files. Ask the human developer before installing anything else.
