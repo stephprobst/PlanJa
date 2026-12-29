@@ -1,5 +1,8 @@
 # PlanJa
 
+[![CI](https://github.com/stephprobst/PlanJa/actions/workflows/ci.yml/badge.svg)](https://github.com/stephprobst/PlanJa/actions/workflows/ci.yml)
+[![Python coverage](.github/coverage.svg)](#run-the-checks)
+
 PlanJa opens a local YAML file as an interactive dependency map. Edit the
 file in your editor and keep the map open beside it.
 
@@ -232,8 +235,25 @@ For the installation steps above, use the wheel in `dist`. To work from
 the checkout, use `uv run planja` in place of `planja`. Repeat the frontend
 build after changing browser code.
 
-Run `uv run pytest`, `uv run ruff check`, `uv run ruff format --check`
-and `uv run ty check`. When updating dependencies, keep the direct and
+## Run the checks
+
+GitHub Actions builds the frontend and Python package on Linux and checks
+pull requests to `develop` and `main` for newly introduced dependency advisories.
+To run the Python checks and update the coverage badge locally, run
+
+```sh
+uv run --locked ruff check
+uv run --locked ruff format --check
+uv run --locked ty check
+uv run --locked coverage run -m pytest
+uv run --locked python scripts/coverage_badge.py
+```
+
+The badge measures Python statements in `src/planja`. Include
+`.github/coverage.svg` in your commit if the percentage changes.
+CI checks it against the test results.
+
+When updating dependencies, keep the direct and
 indirect runtime versions in `pyproject.toml` in sync with `uv.lock`.
 Wheel installers use the versions in `pyproject.toml`. Review the licenses
 and run `uv run python scripts/notices.py` to update the bundled notices.
