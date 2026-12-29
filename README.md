@@ -23,6 +23,14 @@ Select a card to trace those connections in either direction.
 - **Review changes.** Step through Git commits to revisit the map and your Markdown notes without switching branches.
 - **Share a snapshot.** Export a PNG or send an interactive, read-only HTML file that opens in a browser.
 
+## Weekly status meetings
+
+Keep [meeting notes](docs/user-guide.md#keep-meeting-notes) in `status.md` beside your plan.
+Open **Status** to show progress, risks and decisions alongside the map.
+The notes update as you save.
+
+![The Atlas weekly update beside the map. Security approval is pending, so the team needs to decide whether to reserve a backup launch date.](docs/weekly-status.png)
+
 ## Try the example
 
 [Install PlanJa from source](CONTRIBUTING.md#install-from-source), then run
