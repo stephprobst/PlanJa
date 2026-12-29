@@ -5,6 +5,12 @@ on:
     branches: [main, develop]
   pull_request:
     branches: [main, develop]
+  workflow_call:
+    inputs:
+      release:
+        description: Build without the uv cache and save the Linux packages for publication
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -46,6 +52,7 @@ jobs:
         with:
           version: '0.13.9'
           python-version: '3.12'
+          enable-cache: ${{ ! inputs.release }}
       - name: Build the frontend
         run: |
           npm ci --ignore-scripts --prefix frontend
@@ -65,6 +72,15 @@ jobs:
           git diff --exit-code -- .github/coverage.svg
       - name: Build the package
         run: uv build --no-build-isolation
+      - name: Save the wheel and source archive for release
+        if: inputs.release && runner.os == 'Linux'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: planja
+          path: |
+            dist/*.whl
+            dist/*.tar.gz
+          if-no-files-found: error
 
   dependency-review:
     if: github.event_name == 'pull_request'

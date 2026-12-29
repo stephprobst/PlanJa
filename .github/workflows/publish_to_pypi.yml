@@ -1,0 +1,116 @@
+name: Publish to PyPI
+run-name: Publish PlanJa ${{ inputs.version }} to PyPI
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Confirm the version in pyproject.toml (for example, 0.1.1)
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: publish-to-pypi
+  cancel-in-progress: false
+
+jobs:
+  check-version:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.13.9'
+          python-version: '3.12'
+          enable-cache: false
+      - name: Check the release version
+        env:
+          CONFIRMED_VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(uv version --short)
+          if [[ "$CONFIRMED_VERSION" != "$version" ]]; then
+            echo "::error::The version in pyproject.toml is $version. Check the release commit."
+            exit 1
+          fi
+          tags=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$version" --jq '.[].ref')
+          if grep -Fxq "refs/tags/v$version" <<< "$tags"; then
+            echo "::error::The tag v$version already exists."
+            exit 1
+          fi
+          status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            "https://pypi.org/pypi/planja/$version/json")
+          case "$status" in
+            404) ;;
+            200) echo "::error::PyPI already has PlanJa $version."; exit 1 ;;
+            *) echo "::error::Could not check PyPI (HTTP $status)."; exit 1 ;;
+          esac
+
+  ci:
+    needs: check-version
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+    with:
+      release: true
+
+  test-wheel:
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: planja
+          path: dist
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.13.9'
+          python-version: '3.12'
+          enable-cache: false
+      - name: Test the installed wheel
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          test -f "dist/planja-$VERSION.tar.gz"
+          test -f "dist/planja-$VERSION-py3-none-any.whl"
+          uv tool run --isolated --from "dist/planja-$VERSION-py3-none-any.whl" planja --help
+
+  publish:
+    needs: test-wheel
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: pypi
+      url: https://pypi.org/project/planja/${{ inputs.version }}/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: planja
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  tag:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Tag the published commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+            -f ref="refs/tags/v$VERSION" -f sha="$GITHUB_SHA"
