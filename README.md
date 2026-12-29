@@ -21,16 +21,16 @@ Select a card to trace those connections in either direction.
 
 - **Define your own deliverables.** Choose the fields, statuses, badges and colours that fit your project. [Decide what appears on each card](docs/user-guide.md#adapt-the-cards) and what belongs in the details drawer.
 - **Plan across teams.** Filter by owner or status to see who needs what.
-- **Review changes.** Step through Git commits to revisit the map and your Markdown notes without switching branches.
+- **Time travel via Git.** [Step through commits](docs/user-guide.md#review-earlier-meetings) to see the map and meeting notes as they were, without changing your working files.
 - **Share a snapshot.** Export a PNG or send an interactive, read-only HTML file that opens in a browser.
 
 ## Weekly status meetings
 
 Keep [meeting notes](docs/user-guide.md#keep-meeting-notes) in `status.md` beside your plan.
 Open **Status** to show progress, risks and decisions alongside the map.
-The notes update as you save.
+In live mode, the notes update as you save. Here’s the read-only view from 12 May.
 
-![The Atlas weekly update beside the map. Security approval is pending, so the team needs to decide whether to reserve a backup launch date.](docs/weekly-status.png)
+![The Git history picker shows the 12 May commit. The Atlas meeting notes and map are read-only, with a Back to live button.](docs/weekly-status.png)
 
 ## Try the example
 
