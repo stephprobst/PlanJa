@@ -1,75 +1,58 @@
-# A live map of project dependencies
+# PlanJa — A live map of project dependencies
 
-I use the map during planning sessions to track progress across a multi-year
-project, spot blockers and decide what can start next. GitHub Projects
-remains the place where the team tracks individual tasks.
+I use PlanJa during planning sessions to see how the main deliverables of
+a multi-year project fit together. GitHub Projects is where my team tracks
+individual tasks. PlanJa helps me decide what to discuss and what to do next.
 
-## Edit the plan in VS Code
+## Questions the map helps me answer
 
-I edit project.yaml in VS Code and keep the interactive map open beside it.
-Each deliverable needs a unique ID (the YAML key), a title and a description.
-Every project uses depends_on for the list of direct prerequisite IDs.
-If there are none, I can omit the field or write depends_on: [].
-Descriptions support Markdown. YAML comments stay off the map.
+- Which deliverables are complete? Which still need attention?
+- What does the next milestone depend on?
+- If an approval slips, which deliverables could it delay?
+- Where do teams depend on each other?
 
-```yaml
-# yaml-language-server: $schema=./project.schema.json
-approval:
-  title: Security approval
-  description: Obtain written approval for the release.
-  status: blocked  # Review scheduled for Friday
-  badges: [external]
+## Edit the plan once
 
-release:
-  title: Production release
-  description: |
-    Deploy the approved build.
-    See **GitHub issue #142** for the checklist.
-  depends_on: [approval]
-  owner: Release team
-  effort_days: 3
-  rollback_ready: true
-```
+I edit a local text file in VS Code and keep the interactive map open beside it.
+I get suggestions for field names, allowed values and existing deliverables.
+I can leave comments for other editors and use Markdown in descriptions.
 
-## Choose what each card shows
+Each deliverable has a unique ID, a title and a description. I list its
+direct prerequisites once. PlanJa draws an arrow from each prerequisite
+to the deliverable that needs it. I can follow the arrows in either direction.
 
-I customise `project.schema.json` to change the cards without editing code.
-A collapsed card shows the ID and title. Expanding it reveals the description.
+When I save, the map updates without losing my place. If I make a mistake,
+I can see what to fix while the last valid map stays on screen.
+I can refer to a deliverable before I define it. A placeholder shows the gap.
 
-- I can add optional text, number or boolean fields, such as the owner,
-  estimated effort or whether a rollback plan is ready.
-- For each field, I choose where it appears. I use the custom schema setting
-  `x-show-in` to select `collapsed`, `expanded` or `both`. Missing fields stay hidden.
-- I can define status values and colours. The card spells out the status
-  so I can read it even when colours are hard to distinguish.
-- I define each badge once in the schema with an ID, label and colour.
-  For example, `external` displays an amber badge labelled “External review”.
-  I can assign several badge IDs to a deliverable and show them in either view.
+## Choose what matters
 
-## Get feedback as I edit
+I decide which fields, statuses and badges make sense for my project.
+For example, I can put an owner and an amber “External review” badge on a
+card and keep the review notes and issue link in the details drawer.
+Status labels make the map readable without relying on colour alone.
 
-The Red Hat YAML extension checks syntax and uses the schema to suggest
-fields, status values and badge IDs. A local Python tool generates a separate
-schema of valid dependency IDs on save. My schema references it so VS Code
-can suggest IDs without the tool rewriting my settings.
+I can see progress by looking at the cards or filtering out completed work.
+I decide whether work can start. The map shows the relationships I record,
+including circular dependencies, without assigning a schedule or changing a status.
 
-On save, the tool checks for duplicate IDs, missing dependencies and cycles.
-If a check fails, I see what to fix alongside the last valid map.
-Otherwise, the browser updates immediately without losing my place.
-I can review the plan and schema changes in Git after the session.
+## Explore the map in a meeting
 
-## Explore the map
+I hover over a card to see its direct prerequisites and the deliverables
+that depend on it. Clicking opens a side drawer without resizing the cards.
+I can search by name, filter by team or badge, and dim or hide unrelated work.
 
-An arrow from approval to release means the release needs approval first.
-I can select either card to trace prerequisites and see what a delay affects.
-I can filter out completed work and highlight chains of unfinished work.
+I can arrange cards from left to right, drag them into place and lock the
+layout before sharing my screen. New cards leave existing positions intact.
+PlanJa saves positions separately so moving a card leaves the plan untouched.
 
-I can pan, zoom and move cards. The layout stays put until I rearrange it.
-Exploring the map never changes the YAML file.
+If a review is delayed, I can find its card, see which releases depend on it,
+and open the review notes while the team discusses alternatives.
+I can export the map for colleagues and review changes to the plan in Git.
 
-## First version
+## Keep it personal and portable
 
-Python watches the local files, validates the plan and uses NetworkX to
-analyse dependencies. React Flow draws the map and ELK.js arranges the cards.
-The tool runs locally without a database, sign-in or browser editor.
-
+PlanJa runs locally and works offline after installation. I can open my files
+without an account or a shared service. The plan stays readable without PlanJa.
+The interface should be quiet enough for a meeting and clear enough to use
+across a project with up to 200 deliverables.
