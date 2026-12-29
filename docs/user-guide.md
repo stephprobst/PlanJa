@@ -3,7 +3,7 @@
 ## Open the demo
 
 The demo follows a software release from design to deployment. After
-[installing PlanJa](../CONTRIBUTING.md#install-from-source), run
+[installing PlanJa from PyPI](../README.md#install-planja), run
 
 ```sh
 planja init demo
