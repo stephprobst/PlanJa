@@ -9,7 +9,7 @@ PlanJa turns a YAML file into an interactive dependency map. Edit the plan
 in your text editor and watch the map update in your browser when you save.
 It runs locally and works offline without an account.
 
-[Get started](https://github.com/stephprobst/PlanJa#install-planja) · [User guide](https://github.com/stephprobst/PlanJa/blob/main/docs/user-guide.md) · [Contributing](https://github.com/stephprobst/PlanJa/blob/main/CONTRIBUTING.md)
+[Get started](https://github.com/stephprobst/PlanJa#install-planja) · [User guide](https://github.com/stephprobst/PlanJa/blob/main/docs/user-guide.md) · [Contributing](https://github.com/stephprobst/PlanJa/blob/main/CONTRIBUTING.md) · [Report a security issue](https://github.com/stephprobst/PlanJa/blob/main/SECURITY.md)
 
 ![PlanJa shows a deployment waiting for security approval. Verification and monitoring both depend on the deployment.](https://raw.githubusercontent.com/stephprobst/PlanJa/main/docs/planja.png)
 

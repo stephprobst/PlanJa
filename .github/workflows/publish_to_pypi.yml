@@ -16,10 +16,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
+  check-version:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     permissions:
       contents: read
     steps:
@@ -30,13 +30,20 @@ jobs:
         with:
           version: '0.13.9'
           python-version: '3.12'
+          enable-cache: false
       - name: Check the release version
         env:
           CONFIRMED_VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           version=$(uv version --short)
           if [[ "$CONFIRMED_VERSION" != "$version" ]]; then
             echo "::error::The version in pyproject.toml is $version. Check the release commit."
+            exit 1
+          fi
+          tags=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$version" --jq '.[].ref')
+          if grep -Fxq "refs/tags/v$version" <<< "$tags"; then
+            echo "::error::The tag v$version already exists."
             exit 1
           fi
           status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
@@ -46,36 +53,39 @@ jobs:
             200) echo "::error::PyPI already has PlanJa $version."; exit 1 ;;
             *) echo "::error::Could not check PyPI (HTTP $status)."; exit 1 ;;
           esac
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24'
-      - name: Build the frontend
-        run: |
-          npm ci --ignore-scripts --prefix frontend
-          npm run build --prefix frontend
-      - name: Check Python and run tests
-        run: |
-          uv sync --locked
-          uv run --locked ruff check
-          uv run --locked ruff format --check
-          uv run --locked ty check
-          uv run --locked pytest
-      - name: Build both packages and test the installed wheel
-        run: |
-          uv build --no-build-isolation
-          version=$(uv version --short)
-          test -f "dist/planja-$version.tar.gz"
-          uv tool run --isolated --from "dist/planja-$version-py3-none-any.whl" planja --help
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+
+  ci:
+    needs: check-version
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+    with:
+      release: true
+
+  test-wheel:
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: planja
-          path: |
-            dist/*.whl
-            dist/*.tar.gz
-          if-no-files-found: error
+          path: dist
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.13.9'
+          python-version: '3.12'
+          enable-cache: false
+      - name: Test the installed wheel
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          test -f "dist/planja-$VERSION.tar.gz"
+          test -f "dist/planja-$VERSION-py3-none-any.whl"
+          uv tool run --isolated --from "dist/planja-$VERSION-py3-none-any.whl" planja --help
 
   publish:
-    needs: build
+    needs: test-wheel
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment:
@@ -89,3 +99,18 @@ jobs:
           name: planja
           path: dist
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  tag:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Tag the published commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+            -f ref="refs/tags/v$VERSION" -f sha="$GITHUB_SHA"
