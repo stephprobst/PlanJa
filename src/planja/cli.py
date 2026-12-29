@@ -1,5 +1,6 @@
 """PlanJa command-line interface."""
 
+import secrets
 import time
 import webbrowser
 from collections.abc import Generator
@@ -83,13 +84,15 @@ def schema(directory: Directory = Path(".")) -> None:
         typer.echo("Updated both schemas.")
 
 
-def _open_when_ready(server: uvicorn.Server, url: str) -> None:
+def _open_when_ready(server: uvicorn.Server, url: str, no_browser: bool) -> None:
     while not server.started:
         if server.should_exit:
             return
         time.sleep(0.1)
-    if not webbrowser.open(url):
-        typer.echo(f"Open {url} in your browser.", err=True)
+    if not no_browser and webbrowser.open(url):
+        return
+    typer.echo("Open this private link in your browser. Keep it to yourself.")
+    typer.echo(url)
 
 
 @app.command()
@@ -112,8 +115,10 @@ def run(
         )
         raise typer.Exit(1)
 
-    url = f"http://{HOST}:{port}/"
-    api = create_app(directory, port, closing=lambda: server.should_exit)
+    # A URL fragment reaches the browser without entering HTTP request logs.
+    token = secrets.token_urlsafe(32)
+    url = f"http://{HOST}:{port}/#session={token}"
+    api = create_app(directory, port, token=token, closing=lambda: server.should_exit)
     server = uvicorn.Server(
         uvicorn.Config(
             api,
@@ -124,9 +129,8 @@ def run(
             log_level="warning",
         )
     )
-    typer.echo(f"Open {url} to see the map. Press Ctrl+C to stop.")
-    if not no_browser:
-        Thread(target=_open_when_ready, args=(server, url), daemon=True).start()
+    typer.echo("Press Ctrl+C to stop PlanJa and expire the private link.")
+    Thread(target=_open_when_ready, args=(server, url, no_browser), daemon=True).start()
     server.run()
     if not server.started:
         raise typer.Exit(1)

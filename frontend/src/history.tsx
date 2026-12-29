@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChevronDown, ChevronLeft, ChevronRight, History, Lock, Radio } from 'lucide-react'
+import { api } from './session'
 import { place, type Plan } from './plan'
 
 type Commit = { hash: string; date: string; subject: string }
@@ -13,7 +14,7 @@ function label(commit: Commit) {
 }
 
 async function load(project: string, hash: string): Promise<Version> {
-  const response = await fetch('/api/history/' + hash).catch(() => {
+  const response = await api('history/' + hash).catch(() => {
     throw new Error('Cannot reach PlanJa. Check that the server is running.')
   })
   const data = await response.json()
@@ -31,7 +32,7 @@ export function useHistory(project?: string) {
   const refresh = useCallback(async () => {
     const id = ++request.current
     try {
-      const response = await fetch('/api/history')
+      const response = await api('history')
       if (!response.ok) return
       const entries = await response.json()
       if (id === request.current) setCommits(entries)

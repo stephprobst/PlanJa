@@ -8,6 +8,7 @@ import { HistoryPicker } from './history'
 import { useProject } from './live'
 import { MapView } from './map'
 import { filterGroups, matches, place, settingsFor, type Plan, type Settings } from './plan'
+import { startSession } from './session'
 import { Toolbar } from './toolbar'
 import '@xyflow/react/dist/style.css'
 import './style.css'
@@ -226,4 +227,16 @@ function App() {
   )
 }
 
-createRoot(document.getElementById('root')!).render(<App />)
+const root = createRoot(document.getElementById('root')!)
+
+function showPrivateLinkHelp() {
+  root.render(
+    <div className="empty" role="status">
+      <strong>Open PlanJa with a private link</strong>
+      <p>Use the link from the current session or restart <code>planja run</code> to open a new one.</p>
+    </div>,
+  )
+}
+
+if (standalone || startSession(showPrivateLinkHelp)) root.render(<App />)
+else showPrivateLinkHelp()
