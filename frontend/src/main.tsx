@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ReactFlowProvider, useReactFlow } from '@xyflow/react'
 import { AlertTriangle } from 'lucide-react'
-import { Drawer } from './cards'
-import { exportMap } from './export'
+import { Drawer, drawerWidth } from './cards'
+import { exportHtml, exportMap, type ExportFormat, type Standalone } from './export'
 import { useProject } from './live'
 import { MapView } from './map'
 import { filterGroups, matches, place, settingsFor, type Plan, type Settings } from './plan'
@@ -11,10 +11,13 @@ import { Toolbar } from './toolbar'
 import '@xyflow/react/dist/style.css'
 import './style.css'
 
+const embedded = document.getElementById('planja-data')
+const standalone: Standalone | undefined = embedded?.textContent ? JSON.parse(embedded.textContent) : undefined
+
 function Project({ plan, live }: { plan: Plan; live: ReturnType<typeof useProject> }) {
   const flow = useReactFlow()
   const key = 'planja:' + plan.project
-  const [settings, setSettings] = useState(() => settingsFor(key))
+  const [settings, setSettings] = useState(() => standalone?.settings ?? settingsFor(key))
   const [selection, select] = useState<string>()
   const [busy, setBusy] = useState(false)
   const { positions, setPositions, failure, save } = live
@@ -39,6 +42,7 @@ function Project({ plan, live }: { plan: Plan; live: ReturnType<typeof useProjec
 
   useEffect(() => {
     document.documentElement.dataset.theme = settings.theme
+    if (standalone) return
     try {
       localStorage.setItem(key, JSON.stringify(settings))
     } catch {
@@ -68,10 +72,10 @@ function Project({ plan, live }: { plan: Plan; live: ReturnType<typeof useProjec
     }
     const [x, y] = positions[id]
     select(id)
-    const zoom = Math.min(1.25, (innerWidth - 420) / (config.card.width + 80))
-    const offset = innerWidth > 900 ? 190 : 0
-    flow.setCenter(x + config.card.width / 2 + offset / Math.max(zoom, 0.6), y + config.card.height / 2, {
-      zoom: Math.max(zoom, 0.6),
+    const drawer = drawerWidth(settings.drawerWidth)
+    const zoom = Math.max(0.01, Math.min(1.25, (innerWidth - drawer) / (config.card.width + 80)))
+    flow.setCenter(x + config.card.width / 2 + drawer / (2 * zoom), y + config.card.height / 2, {
+      zoom,
       duration: 250,
     })
   }
@@ -94,12 +98,17 @@ function Project({ plan, live }: { plan: Plan; live: ReturnType<typeof useProjec
     requestAnimationFrame(() => flow.fitView({ padding: 0.1, maxZoom: 1.15 }))
   }
 
-  async function download() {
+  async function download(format: ExportFormat) {
     setBusy(true)
     try {
-      await exportMap(flow.getNodes(), plan.name)
+      if (format === 'html') await exportHtml(plan, positions, visible, settings)
+      else await exportMap(flow.getNodes(), plan.name)
     } catch {
-      alert('Could not export this map. Try hiding some cards or using a smaller layout.')
+      alert(
+        format === 'html'
+          ? 'Could not create the HTML file. Check that PlanJa is running and reload the map.'
+          : 'Could not export this map. Try hiding some cards or using a smaller layout.',
+      )
     } finally {
       setBusy(false)
     }
@@ -107,22 +116,32 @@ function Project({ plan, live }: { plan: Plan; live: ReturnType<typeof useProjec
 
   return (
     <>
-      <Toolbar {...{ plan, settings, change, visible, visit, download, busy }} />
+      <Toolbar {...{ plan, settings, change, visible, visit, busy }} download={standalone ? undefined : download} />
       <main>
         <MapView
           {...{ plan, positions, visible, settings, change, select, visit, drag, reset }}
           selected={selected?.id}
           beginDrag={live.beginDrag}
+          readOnly={!!standalone}
           disabled={!plan.layoutValid || !!failure}
         />
-        {selected && <Drawer card={selected} plan={plan} close={() => select(undefined)} visit={visit} />}
+        {selected && (
+          <Drawer
+            card={selected}
+            plan={plan}
+            close={() => select(undefined)}
+            visit={visit}
+            width={settings.drawerWidth}
+            resize={(drawerWidth) => change({ drawerWidth })}
+          />
+        )}
       </main>
     </>
   )
 }
 
 function App() {
-  const live = useProject()
+  const live = useProject(standalone?.plan)
   const { snapshot, connection, failure } = live
   const issues = snapshot?.diagnostics ?? []
   return (
