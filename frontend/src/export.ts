@@ -40,12 +40,15 @@ export async function exportMap(nodes: Node[], name: string) {
   paintArrows(viewport, ctx)
   ctx.restore()
   const cards = await toCanvas(viewport, {
-    width, height, pixelRatio: ratio, skipFonts: true,
-    filter: node => !node.classList?.contains('react-flow__edges'),
+    width,
+    height,
+    pixelRatio: ratio,
+    skipFonts: true,
+    filter: (node) => !node.classList?.contains('react-flow__edges'),
     style: { transform: `translate(${x}px, ${y}px)` },
   })
   ctx.drawImage(cards, 0, 0)
-  const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve))
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve))
   if (!blob) throw new Error('Empty image')
   const link = document.createElement('a')
   link.download = name + '.png'
