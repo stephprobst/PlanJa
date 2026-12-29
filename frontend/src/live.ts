@@ -10,10 +10,21 @@ export function useProject() {
   const [failure, setFailure] = useState('')
   const revision = useRef('')
   const pending = useRef(Promise.resolve())
+  const finishDrag = useRef<() => void>(() => {})
   const request = useRef(0)
   const blocked = useRef(false)
 
+  // Keep the revision from the start of the drag, even if a file changes
+  // while the pointer is down. A stale drop must reach the conflict check.
+  function beginDrag() {
+    const dragging = new Promise<void>((resolve) => {
+      finishDrag.current = resolve
+    })
+    pending.current = pending.current.then(() => dragging)
+  }
+
   const save = useCallback((changes: Layout, reset = false) => {
+    finishDrag.current()
     // Finish earlier drops before using the revision they returned.
     pending.current = pending.current.then(async () => {
       if (blocked.current) return
@@ -36,8 +47,9 @@ export function useProject() {
   useEffect(() => {
     const refresh = async () => {
       const current = ++request.current
-      await pending.current
       const writes = pending.current
+      await writes
+      if (current !== request.current) return
       try {
         const response = await fetch('/api/snapshot')
         if (!response.ok) throw new Error()
@@ -54,15 +66,30 @@ export function useProject() {
         }
         setSnapshot(data)
       } catch {
-        if (current === request.current) setConnection('Cannot read the project. Check the server and reload.')
+        if (current === request.current)
+          setConnection('Cannot read the project. Check the server and reload.')
       }
     }
-    const events = new EventSource('/api/events')
-    events.onopen = events.onmessage = refresh
-    events.onerror = () => setConnection('Connection lost. Trying to reconnect…')
+    let events: EventSource
+    let retry: number | undefined
+    function connect() {
+      events = new EventSource('/api/events')
+      events.onopen = events.onmessage = refresh
+      events.onerror = () => {
+        setConnection('Connection lost. Trying to reconnect…')
+        // A refused connection can stop the browser's built-in retries.
+        events.close()
+        retry = window.setTimeout(connect, 2500)
+      }
+    }
+    connect()
     void refresh()
-    return () => { request.current++; events.close() }
+    return () => {
+      request.current++
+      clearTimeout(retry)
+      events.close()
+    }
   }, [save])
 
-  return { snapshot, positions, setPositions, connection, failure, save }
+  return { snapshot, positions, setPositions, connection, failure, beginDrag, save }
 }
