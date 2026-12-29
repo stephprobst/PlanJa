@@ -1,0 +1,256 @@
+"""Serve one project and notify browsers after local edits."""
+
+import asyncio
+import hashlib
+import secrets
+from collections.abc import AsyncGenerator, Callable
+from contextlib import asynccontextmanager
+from pathlib import Path
+from threading import Lock
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, Response, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from starlette.middleware.base import RequestResponseEndpoint
+from watchfiles import awatch
+
+from .history import PLAN_FILES, WATCHED, History, Unavailable
+from .layout import (
+    Conflict,
+    LayoutChange,
+    Positions,
+    canonical,
+    read_layout,
+    save_layout,
+)
+from .model import Invalid, load_plan, read_status, refresh_schemas
+
+PORT = 8765
+HOST = "127.0.0.1"
+STATIC = Path(__file__).with_name("static")
+
+
+class Project:
+    """Keep the last usable plan and layout independently."""
+
+    def __init__(self, directory: Path) -> None:
+        self.directory = directory.resolve()
+        self.key = hashlib.sha256(bytes(self.directory)).hexdigest()
+        self.path = self.directory / "layout.yaml"
+        self.plan: dict = {"config": None, "cards": [], "edges": []}
+        self.ids: dict[str, str] = {}
+        self.positions: Positions = {}
+        self.revision = ""
+        self.plan_issues: list[dict] = []
+        self.layout_issues: list[dict] = []
+        self.status: str | None = None
+        self.status_issues: list[dict] = []
+        self.lock = Lock()
+
+    def _refresh_plan(self) -> None:
+        try:
+            self.plan = load_plan(self.directory)
+            self.ids = {c["id"].lower(): c["id"] for c in self.plan["cards"]}
+            self.plan_issues = list(self.plan["diagnostics"])
+        except Invalid as exc:
+            self.plan_issues = exc.diagnostics
+            return
+        try:
+            refresh_schemas(self.directory, self.plan)
+        except Invalid as exc:
+            self.plan_issues.extend(exc.diagnostics)
+        except OSError as exc:
+            self.plan_issues.append(
+                {
+                    "file": Path(exc.filename or "schemas").name,
+                    "field": "",
+                    "line": None,
+                    "severity": "warning",
+                    "message": f"Could not update schemas. Check file permissions. {exc.strerror}",
+                }
+            )
+
+    def refresh(self, files: set[str]) -> bool:
+        with self.lock:
+            changed = bool(files & PLAN_FILES)
+            if changed:
+                self._refresh_plan()
+            if "status.md" in files:
+                changed = True
+                try:
+                    self.status = read_status(self.directory)
+                    self.status_issues = []
+                except Invalid as exc:
+                    self.status = None
+                    self.status_issues = exc.diagnostics
+            if "layout.yaml" in files:
+                try:
+                    positions, revision = read_layout(self.path)
+                except Invalid as exc:
+                    self.layout_issues = exc.diagnostics
+                    return True
+                # A save through this server already updated the cached revision.
+                if self.layout_issues or revision != self.revision:
+                    self.positions, self.revision = positions, revision
+                    self.layout_issues = []
+                    changed = True
+            return changed
+
+    def snapshot(self) -> dict:
+        with self.lock:
+            return {
+                **self.plan,
+                "project": self.key,
+                "name": self.directory.name or "PlanJa",
+                "layout": canonical(self.positions, self.ids),
+                "revision": self.revision,
+                "layoutValid": not self.layout_issues,
+                "statusMarkdown": self.status,
+                "diagnostics": self.plan_issues
+                + self.layout_issues
+                + self.status_issues,
+            }
+
+    def save(self, change: LayoutChange) -> str:
+        with self.lock:
+            if self.layout_issues or self.plan["config"] is None:
+                raise Conflict("Fix the file errors before saving positions.")
+            self.positions, self.revision = save_layout(self.path, change, self.ids)
+            return self.revision
+
+
+def create_app(
+    directory: Path,
+    port: int = PORT,
+    *,
+    token: str,
+    closing: Callable[[], bool] = lambda: False,
+) -> FastAPI:
+    if not token:
+        raise ValueError("A session token is required.")
+    authorization = f"Bearer {token}".encode("ascii")
+    project = Project(directory)
+    history = History(project.directory)
+    updated = asyncio.Event()
+    suffix = "" if port == 80 else f":{port}"
+    hosts = {HOST + suffix, "localhost" + suffix}
+
+    async def watch() -> None:
+        nonlocal updated
+        async for changes in awatch(
+            project.directory,
+            recursive=False,
+            watch_filter=lambda _, path: Path(path).name in WATCHED,
+            debounce=300,
+            step=90,
+            rust_timeout=500,
+        ):
+            files = {Path(path).name for _, path in changes}
+            if await asyncio.to_thread(project.refresh, files):
+                updated.set()
+                updated = asyncio.Event()
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
+        async with asyncio.TaskGroup() as tasks:
+            watcher = tasks.create_task(watch())
+            await asyncio.to_thread(project.refresh, WATCHED)
+            try:
+                yield
+            finally:
+                watcher.cancel()
+
+    app = FastAPI(lifespan=lifespan, openapi_url=None)
+
+    @app.middleware("http")
+    async def local_only(
+        request: Request, call_next: RequestResponseEndpoint
+    ) -> Response:
+        host = request.headers.get("host")
+        origin = request.headers.get("origin")
+        if host not in hosts or (
+            (origin is not None or request.method == "PUT")
+            and origin != f"http://{host}"
+        ):
+            return Response(status_code=403)
+        # The public app shell has no project data. Protect all API requests,
+        # including the update stream, before reading any request body.
+        if request.url.path.startswith("/api/") and not secrets.compare_digest(
+            request.headers.get("authorization", "").encode("latin-1"), authorization
+        ):
+            response = Response(status_code=401, headers={"WWW-Authenticate": "Bearer"})
+        else:
+            response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Referrer-Policy"] = "same-origin"
+        response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; style-src 'self' 'unsafe-inline'; "
+            "img-src 'self' data: blob:; connect-src 'self' data: blob:; "
+            "object-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        )
+        return response
+
+    @app.exception_handler(RequestValidationError)
+    async def bad_change(_: Request, __: RequestValidationError) -> JSONResponse:
+        return JSONResponse(
+            {"detail": "Send the layout revision and two finite numbers per position."},
+            status_code=422,
+        )
+
+    @app.get("/api/snapshot")
+    def snapshot() -> JSONResponse:
+        return JSONResponse(project.snapshot())
+
+    @app.get("/api/history")
+    def commits() -> list[dict[str, str]]:
+        return history.commits()
+
+    @app.get("/api/history/{sha}")
+    def historical_snapshot(sha: str) -> JSONResponse:
+        try:
+            plan = history.snapshot(sha)
+        except Unavailable as exc:
+            raise HTTPException(404, str(exc)) from exc
+        except Invalid as exc:
+            issue = exc.diagnostics[0]
+            detail = f"Cannot open this version. {issue['file']} {issue['message']}"
+            raise HTTPException(422, detail) from exc
+        plan.update(project=project.key, name=project.directory.name or "PlanJa")
+        return JSONResponse(plan)
+
+    @app.put("/api/layout")
+    def save(change: LayoutChange) -> dict[str, str]:
+        try:
+            return {"revision": project.save(change)}
+        except (Conflict, Invalid) as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except OSError as exc:
+            raise HTTPException(
+                500,
+                f"Could not save layout.yaml. Check file permissions. {exc.strerror}",
+            ) from exc
+
+    async def stream() -> AsyncGenerator[str]:
+        event = updated
+        yield ": listening\n\n"
+        while not closing():
+            try:
+                await asyncio.wait_for(event.wait(), timeout=1)
+            except TimeoutError:
+                continue
+            event = updated
+            yield "data: update\n\n"
+
+    @app.get("/api/events")
+    async def events() -> StreamingResponse:
+        return StreamingResponse(stream(), media_type="text/event-stream")
+
+    if STATIC.is_dir():
+        app.mount("/", StaticFiles(directory=STATIC, html=True))
+
+    return app
