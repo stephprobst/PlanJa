@@ -20,28 +20,12 @@ Click **Deploy to production**. Under **Depends on**, follow the link to
 If you use VS Code, install the **YAML** extension by Red Hat. Keep the
 first line of each YAML file so the editor can suggest fields and card IDs.
 
-## Edit a plan with Codex or GitHub Copilot
+## Work with a coding agent
 
-For a new project, run `planja init --agents launch`. You can add `--empty`
-to skip the sample cards. For an existing project, run
-`planja agents install launch` instead. Replace `launch` with your project
-folder or leave it out if you are already there.
-
-Commit `AGENTS.md` and `.agents/skills/planja/SKILL.md` alongside the plan.
-The first file points agents to the skill. The skill explains how to use
-your settings and check changes. Try asking the agent to “Add a support
-briefing before Release and keep its other prerequisites.”
-
-If your Copilot client uses `.github/copilot-instructions.md`, add
-`--copilot` to include that file too. Copilot looks for it at the repository
-root. If the plan is in a subfolder, point your root instructions to the
-skill in that folder.
-
-After upgrading PlanJa, run `planja agents update launch`. Include
-`--copilot` again to refresh the Copilot file. PlanJa keeps instructions
-outside the `<!-- planja:start -->` and `<!-- planja:end -->` markers.
-Put team rules there. If you edit the skill itself, PlanJa stops before
-replacing it.
+Run `planja init --agents` for a new plan or `planja agents install` in
+an existing project folder. Commit `AGENTS.md` and
+`.agents/skills/planja/SKILL.md` with the plan to share the instructions.
+After upgrading PlanJa, refresh them with `planja agents update`.
 
 ## Add a deliverable
 
