@@ -39,6 +39,8 @@ link can view the plan and its history and move cards. Press **Ctrl+C**
 to end the session and close the tab when you finish. Start PlanJa again
 to get a new link. Old links and bookmarks cannot open a new session.
 
+If you find a security issue, [report it privately](SECURITY.md).
+
 ## Choose a command
 
 Each command accepts a folder path. Omit it to use the current folder.
