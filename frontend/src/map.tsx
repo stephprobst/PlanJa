@@ -158,7 +158,7 @@ export function MapView({
         onNodeDragStop={(_, node) => drag(node.id, node.position.x, node.position.y, true)}
         onMove={(_, viewport) => setZoom(viewport.zoom)}
         onMoveEnd={(_, viewport) => change({ viewport })}
-        proOptions={{ hideAttribution: true }}
+        attributionPosition="bottom-left"
       >
         {zoom > 0.28 && <Background gap={20} size={1.3} color="var(--dots)" />}
         {mini && <MiniMap position="bottom-left" pannable zoomable nodeColor="var(--line)" />}

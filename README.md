@@ -8,12 +8,12 @@ file in your editor and keep the map open beside it.
 
 ## Install and open your first map
 
-Use Python 3.12 or later and [uv](https://docs.astral.sh/uv/). Download the
-wheel and open a terminal in the folder that contains it. If you have a
-source checkout instead, [build the wheel](#build-from-source) first.
+Use Python 3.12 or later and [uv](https://docs.astral.sh/uv/). Start by
+[building the wheel from source](#build-from-source). Open a terminal in
+the repository root and install the wheel from `dist`.
 
 ```sh
-uv tool install ./planja-0.1.1-py3-none-any.whl
+uv tool install ./dist/planja-0.1.1-py3-none-any.whl
 planja init demo
 planja run demo
 ```
@@ -231,9 +231,9 @@ uv sync --locked
 uv build --no-build-isolation
 ```
 
-For the installation steps above, use the wheel in `dist`. To work from
-the checkout, use `uv run planja` in place of `planja`. Repeat the frontend
-build after changing browser code.
+The wheel is now in `dist`. [Install it and open your first map](#install-and-open-your-first-map).
+To work from the checkout, use `uv run planja` in place of `planja`. Repeat
+the frontend build after changing browser code.
 
 ## Run the checks
 

@@ -8,7 +8,7 @@ version = "0.1.1"
 description = "Explore a local YAML project as an interactive dependency map"
 readme = "README.md"
 license = "MIT"
-license-files = ["LICENSE", "THIRD_PARTY*"]
+license-files = ["LICENSE", "THIRD_PARTY.md"]
 requires-python = ">=3.12"
 dependencies = [
   "fastapi==0.170.1",
@@ -56,17 +56,48 @@ pythonpath = ["."]
 [tool.coverage.run]
 source = ["planja"]
 
+[tool.hatch.build]
+dev-mode-dirs = ["src"]
+# Use the same file rules in a Git checkout and a downloaded source archive.
+ignore-vcs = true
+exclude = ["/frontend/node_modules", "/.cache", "/.venv"]
+skip-excluded-dirs = true
+artifacts = [
+  "/src/planja/static/assets/index-*.js",
+  "/src/planja/static/assets/index-*.css",
+]
+
 [tool.hatch.build.targets.wheel]
-packages = ["src/planja"]
-artifacts = ["src/planja/static/**"]
+sources = ["src"]
+include = ["/src/planja/*.py", "/src/planja/config.schema.json"]
 
 [tool.hatch.build.targets.wheel.force-include]
+"src/planja/static/index.html" = "planja/static/index.html"
 "examples/config.yaml" = "planja/examples/config.yaml"
 "examples/project.yaml" = "planja/examples/project.yaml"
 
 [tool.hatch.build.targets.sdist]
-artifacts = ["src/planja/static/**"]
-exclude = ["/frontend/node_modules"]
+# A checkout can also contain local plans, meeting notes and credentials.
+include = [
+  "/uv.lock",
+  "/examples/config.yaml",
+  "/examples/project.yaml",
+  "/src/planja/*.py",
+  "/src/planja/config.schema.json",
+  "/frontend/index.html",
+  "/frontend/package.json",
+  "/frontend/package-lock.json",
+  "/frontend/tsconfig.json",
+  "/frontend/vite.config.ts",
+  "/frontend/src/*.ts",
+  "/frontend/src/*.tsx",
+  "/frontend/src/*.css",
+  "/scripts/*.py",
+  "/tests/test_*.py",
+]
+
+[tool.hatch.build.targets.sdist.force-include]
+"src/planja/static/index.html" = "src/planja/static/index.html"
 
 [project.urls]
 Source = "https://github.com/stephprobst/PlanJa"
