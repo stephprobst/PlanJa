@@ -62,3 +62,47 @@ def test_refuse_layout_symlink(tmp_path: Path) -> None:
         pytest.skip("This system does not allow symlinks.")
     with pytest.raises(Invalid):
         read_layout(path)
+
+
+def test_retry_locked_read(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = tmp_path / "layout.yaml"
+    path.write_text("A: [1, 2]")
+    read = Path.read_bytes
+
+    def locked_once(self: Path) -> bytes:
+        monkeypatch.setattr(Path, "read_bytes", read)
+        raise PermissionError(13, "Access denied")
+
+    monkeypatch.setattr(Path, "read_bytes", locked_once)
+    assert read_layout(path)[0] == {"A": (1, 2)}
+
+
+@pytest.mark.parametrize("external_edit", [False, True])
+def test_retry_locked_layout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, external_edit: bool
+) -> None:
+    path = tmp_path / "layout.yaml"
+    path.write_text("A: [1, 2]")
+    change = LayoutChange(revision=read_layout(path)[1], positions={"A": (3, 4)})
+    replace = Path.replace
+    attempts = 0
+
+    def locked_once(self: Path, target: Path) -> Path:
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            if external_edit:
+                target.write_text("A: [5, 6]")
+            raise PermissionError(13, "Access denied")
+        return replace(self, target)
+
+    monkeypatch.setattr(Path, "replace", locked_once)
+    if external_edit:
+        with pytest.raises(Conflict):
+            save_layout(path, change, {"a": "A"})
+        assert attempts == 1 and read_layout(path)[0] == {"A": (5, 6)}
+    else:
+        saved = save_layout(path, change, {"a": "A"})
+        assert attempts == 2 and read_layout(path) == saved
+        assert saved[0] == {"A": (3, 4)}
+    assert list(tmp_path.iterdir()) == [path]

@@ -155,7 +155,9 @@ export function MapView({
         }}
         onNodeDragStart={beginDrag}
         onNodeDrag={(_, node) => drag(node.id, node.position.x, node.position.y, false)}
-        onNodeDragStop={(_, node) => drag(node.id, node.position.x, node.position.y, true)}
+        onNodeDragStop={(event, node) => {
+          if (event.type !== 'touchcancel') drag(node.id, node.position.x, node.position.y, true)
+        }}
         onMove={(_, viewport) => setZoom(viewport.zoom)}
         onMoveEnd={(_, viewport) => change({ viewport })}
         attributionPosition="bottom-left"

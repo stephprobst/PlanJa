@@ -100,9 +100,9 @@ def parse_document(path: Path, data: str | bytes) -> Document:
 
 
 def _read(path: Path) -> bytes:
-    if path.is_symlink() or not path.is_file():
-        raise Invalid([problem(path, f"Provide a regular file named {path.name}.")])
     try:
+        if path.is_symlink() or not path.is_file():
+            raise Invalid([problem(path, f"Provide a regular file named {path.name}.")])
         return path.read_bytes()
     except OSError as error:
         raise Invalid(
@@ -288,8 +288,14 @@ def parse_status(data: bytes | None) -> str | None:
 
 def read_status(directory: Path) -> str | None:
     path = directory / "status.md"
-    if not path.exists() and not path.is_symlink():
+    try:
+        path.lstat()
+    except FileNotFoundError:
         return None
+    except OSError as error:
+        raise Invalid(
+            [problem(path, f"Check read access. {error.strerror}")]
+        ) from error
     return parse_status(_read(path))
 
 

@@ -2,6 +2,7 @@
 
 import os
 import re
+import shutil
 import subprocess
 from io import BytesIO
 from pathlib import Path
@@ -11,6 +12,11 @@ from .model import Invalid, parse_plan, parse_status
 
 PLAN_FILES = {"config.yaml", "project.yaml"}
 WATCHED = PLAN_FILES | {"layout.yaml", "status.md"}
+
+# Windows consults the parent process when deciding whether to search
+# the current folder for executables. Set this before looking up Git.
+if os.name == "nt":
+    os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
 
 
 class Unavailable(Exception):
@@ -25,8 +31,21 @@ class History:
     def _git(self, *args: str, data: bytes = b"") -> bytes:
         # Keep partial clones offline too. Never fetch missing objects.
         try:
+            if os.name == "nt":
+                cwd = Path.cwd()
+                folders = os.environ.get("PATH", "").split(os.pathsep)
+                search = os.pathsep.join(
+                    folder
+                    for folder in folders
+                    if os.path.isabs(folder) and Path(folder) != cwd
+                )
+                git = shutil.which("git.exe", path=search)
+            else:
+                git = shutil.which("git")
+            if not git:
+                raise Unavailable("Git is not installed or is missing from PATH.")
             return subprocess.run(
-                ["git", "--no-pager", "-C", str(self.directory), *args],
+                [git, "--no-pager", "-C", str(self.directory), *args],
                 input=data,
                 capture_output=True,
                 check=True,

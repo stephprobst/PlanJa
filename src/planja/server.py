@@ -2,6 +2,7 @@
 
 import asyncio
 import hashlib
+import logging
 import secrets
 from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
@@ -24,8 +25,9 @@ from .layout import (
     read_layout,
     save_layout,
 )
-from .model import Invalid, load_plan, read_status, refresh_schemas
+from .model import Invalid, load_plan, problem, read_status, refresh_schemas
 
+logger = logging.getLogger(__name__)
 PORT = 8765
 HOST = "127.0.0.1"
 STATIC = Path(__file__).with_name("static")
@@ -136,20 +138,42 @@ def create_app(
     suffix = "" if port == 80 else f":{port}"
     hosts = {HOST + suffix, "localhost" + suffix}
 
-    async def watch() -> None:
+    def notify() -> None:
         nonlocal updated
-        async for changes in awatch(
-            project.directory,
-            recursive=False,
-            watch_filter=lambda _, path: Path(path).name in WATCHED,
-            debounce=300,
-            step=90,
-            rust_timeout=500,
-        ):
-            files = {Path(path).name for _, path in changes}
-            if await asyncio.to_thread(project.refresh, files):
-                updated.set()
-                updated = asyncio.Event()
+        updated.set()
+        updated = asyncio.Event()
+
+    watch_failed = False
+
+    async def watch() -> None:
+        nonlocal watch_failed
+        while True:
+            try:
+                async for changes in awatch(
+                    project.directory,
+                    recursive=False,
+                    watch_filter=lambda _, path: Path(path).name in WATCHED,
+                    debounce=300,
+                    step=90,
+                    rust_timeout=500,
+                    yield_on_timeout=True,
+                ):
+                    if not changes and not watch_failed:
+                        continue
+                    # After a restart, catch up even if no more edits arrive.
+                    files = (
+                        WATCHED if watch_failed else {Path(p).name for _, p in changes}
+                    )
+                    changed = await asyncio.to_thread(project.refresh, files)
+                    if changed or watch_failed:
+                        watch_failed = False
+                        notify()
+            except Exception:
+                if not watch_failed:
+                    logger.exception("Could not watch the project. Retrying.")
+                    watch_failed = True
+                    notify()
+                await asyncio.sleep(1)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
@@ -201,8 +225,13 @@ def create_app(
         )
 
     @app.get("/api/snapshot")
-    def snapshot() -> JSONResponse:
-        return JSONResponse(project.snapshot())
+    async def snapshot() -> JSONResponse:
+        data = await asyncio.to_thread(project.snapshot)
+        if watch_failed:
+            data["diagnostics"].append(
+                problem(Path("Project"), "Live updates stopped. PlanJa will try again.")
+            )
+        return JSONResponse(data)
 
     @app.get("/api/history")
     def commits() -> list[dict[str, str]]:
@@ -222,9 +251,11 @@ def create_app(
         return JSONResponse(plan)
 
     @app.put("/api/layout")
-    def save(change: LayoutChange) -> dict[str, str]:
+    async def save(change: LayoutChange) -> dict[str, str]:
         try:
-            return {"revision": project.save(change)}
+            revision = await asyncio.to_thread(project.save, change)
+            notify()
+            return {"revision": revision}
         except (Conflict, Invalid) as exc:
             raise HTTPException(409, str(exc)) from exc
         except ValueError as exc:

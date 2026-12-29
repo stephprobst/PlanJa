@@ -213,6 +213,17 @@ def test_invalid_yaml(tmp_path: Path, data: bytes) -> None:
         read_yaml(path)
 
 
+def test_read_reports_file_check_error(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(self: Path) -> bool:
+        raise OSError(5, "Drive unavailable")
+
+    monkeypatch.setattr(Path, "is_file", fail)
+    with pytest.raises(Invalid, match="project.yaml.*Drive unavailable"):
+        read_yaml(project)
+
+
 def test_refresh_does_not_replace_user_files(project: Path) -> None:
     plan = load_plan(project.parent)
     target = project.with_name("project.schema.json")
@@ -220,8 +231,16 @@ def test_refresh_does_not_replace_user_files(project: Path) -> None:
     with pytest.raises(Invalid, match="project.schema.json"):
         refresh_schemas(project.parent, plan)
     assert target.read_text() == "{}"
+
+
+def test_refresh_does_not_replace_symlinks(project: Path) -> None:
+    plan = load_plan(project.parent)
+    target = project.with_name("project.schema.json")
     target.unlink()
-    target.symlink_to(project)
+    try:
+        target.symlink_to(project)
+    except OSError:
+        pytest.skip("This system does not allow symlinks.")
     with pytest.raises(Invalid, match="project.schema.json"):
         refresh_schemas(project.parent, plan)
     assert target.is_symlink()

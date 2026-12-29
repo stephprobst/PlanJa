@@ -4,6 +4,8 @@ import hashlib
 import re
 import stat
 import sys
+import time
+from collections.abc import Callable
 from io import StringIO
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -29,11 +31,24 @@ class Conflict(Exception):
     """The layout or project changed before the browser saved."""
 
 
+def _retry_locked[T](operation: Callable[[], T]) -> T:
+    # Windows file locks can briefly prevent both reads and replacement.
+    for delay in (0.05, 0.1, 0.2):
+        try:
+            return operation()
+        except PermissionError:
+            time.sleep(delay)
+    return operation()
+
+
 def _read_bytes(path: Path) -> bytes | None:
-    try:
+    def read() -> bytes:
         if not stat.S_ISREG(path.stat(follow_symlinks=False).st_mode):
             raise Invalid([problem(path, "Use a regular file for the layout.")])
         return path.read_bytes()
+
+    try:
+        return _retry_locked(read)
     except FileNotFoundError:
         return None
     except OSError as exc:
@@ -112,9 +127,14 @@ def save_layout(
     with NamedTemporaryFile(dir=path.parent, delete_on_close=False) as temp:
         temp.write(data)
         temp.close()
-        if _revision(path, _read_bytes(path)) != revision:
-            raise Conflict("The layout changed. Reload before saving.")
-        Path(temp.name).replace(path)
+
+        def replace() -> None:
+            # Check for external edits again after each wait.
+            if _revision(path, _read_bytes(path)) != revision:
+                raise Conflict("The layout changed. Reload before saving.")
+            Path(temp.name).replace(path)
+
+        _retry_locked(replace)
     return result, _revision(path, data)
 
 
