@@ -54,3 +54,6 @@ Open `demo/project.yaml` in your editor. Find `Release` and change
 `depends_on: [Review, Migration]` to `depends_on: [Review]`.
 Save the file and watch the arrow from **Rehearse migration** disappear.
 Press **Ctrl+C** in the terminal to stop PlanJa.
+
+To let Codex or GitHub Copilot help edit the demo, run
+`planja agents install demo`. See [how to share the instructions with your team](https://github.com/stephprobst/PlanJa/blob/main/docs/user-guide.md#edit-a-plan-with-codex-or-github-copilot).

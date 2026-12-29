@@ -29,6 +29,8 @@ def test_package_contents(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
         "planja/__init__.py",
         "planja/cli.py",
         "planja/config.schema.json",
+        "planja/resources/agents/AGENTS.md",
+        "planja/resources/agents/SKILL.md",
         "planja/static/index.html",
         "planja/static/assets/index-example.js",
         "planja/static/assets/index-example.css",
@@ -43,6 +45,7 @@ def test_package_contents(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
         "examples/status.md",
         "THIRD_PARTY-draft.md",
         "src/planja/.env",
+        "src/planja/resources/agents/notes.md",
         "src/planja/static/notes.md",
     }
     for name in source | private:
