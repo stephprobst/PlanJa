@@ -87,7 +87,12 @@ artifacts = [
 
 [tool.hatch.build.targets.wheel]
 sources = ["src"]
-include = ["/src/planja/*.py", "/src/planja/config.schema.json"]
+include = [
+  "/src/planja/*.py",
+  "/src/planja/config.schema.json",
+  "/src/planja/resources/agents/AGENTS.md",
+  "/src/planja/resources/agents/SKILL.md",
+]
 
 [tool.hatch.build.targets.wheel.force-include]
 "src/planja/static/index.html" = "planja/static/index.html"
@@ -102,6 +107,8 @@ include = [
   "/examples/project.yaml",
   "/src/planja/*.py",
   "/src/planja/config.schema.json",
+  "/src/planja/resources/agents/AGENTS.md",
+  "/src/planja/resources/agents/SKILL.md",
   "/frontend/index.html",
   "/frontend/.npmrc",
   "/frontend/package.json",

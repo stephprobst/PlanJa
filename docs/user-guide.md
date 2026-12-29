@@ -20,6 +20,13 @@ Click **Deploy to production**. Under **Depends on**, follow the link to
 If you use VS Code, install the **YAML** extension by Red Hat. Keep the
 first line of each YAML file so the editor can suggest fields and card IDs.
 
+## Work with a coding agent
+
+Run `planja init --agents` for a new plan or `planja agents install` in
+an existing project folder. Commit `AGENTS.md` and
+`.agents/skills/planja/SKILL.md` with the plan to share the instructions.
+After upgrading PlanJa, refresh them with `planja agents update`.
+
 ## Add a deliverable
 
 Suppose the support team needs a briefing before you deploy. Add this

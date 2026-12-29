@@ -12,8 +12,9 @@ from typing import Annotated
 import typer
 import uvicorn
 
+from .agents import prepare_agents
 from .layout import read_layout
-from .model import Invalid, initialize, load_plan, read_status, refresh_schemas
+from .model import Invalid, initialize, load_plan, problem, read_status, refresh_schemas
 from .server import HOST, PORT, STATIC, create_app
 
 app = typer.Typer(
@@ -24,6 +25,17 @@ app = typer.Typer(
 Directory = Annotated[
     Path, typer.Argument(help="Project folder. Defaults to this folder.")
 ]
+Copilot = Annotated[
+    bool,
+    typer.Option(
+        "--copilot",
+        help="Include agent guidance and a GitHub Copilot instructions file.",
+    ),
+]
+agents_app = typer.Typer(
+    help="Manage project instructions for coding agents.", no_args_is_help=True
+)
+app.add_typer(agents_app, name="agents")
 
 
 def _report(diagnostics: list[dict]) -> None:
@@ -57,11 +69,43 @@ def init(
     empty: Annotated[
         bool, typer.Option("--empty", help="Start without example deliverables.")
     ] = False,
+    agents: Annotated[
+        bool, typer.Option("--agents", help="Add AGENTS.md and the PlanJa skill.")
+    ] = False,
+    copilot: Copilot = False,
 ) -> None:
     """Create the project, settings and editor schemas."""
     with _explain_errors():
+        edits = prepare_agents(directory, copilot=copilot) if agents or copilot else []
         initialize(directory, empty)
+        for edit in edits:
+            edit.save()
         typer.echo(f"Created the project in {directory.resolve()}.")
+
+
+def _agents(directory: Path, copilot: bool, *, update: bool) -> None:
+    with _explain_errors():
+        for name in ("config.yaml", "project.yaml"):
+            path = directory / name
+            if not path.is_file():
+                raise Invalid(
+                    [problem(path, "Choose an existing PlanJa project folder.")]
+                )
+        for edit in prepare_agents(directory, copilot=copilot, update=update):
+            edit.save()
+        typer.echo(f"PlanJa agent instructions are ready in {directory.resolve()}.")
+
+
+@agents_app.command()
+def install(directory: Directory = Path("."), copilot: Copilot = False) -> None:
+    """Add instructions and the PlanJa skill to an existing project."""
+    _agents(directory, copilot, update=False)
+
+
+@agents_app.command()
+def update(directory: Directory = Path("."), copilot: Copilot = False) -> None:
+    """Refresh installed guidance from this version of PlanJa."""
+    _agents(directory, copilot, update=True)
 
 
 @app.command()

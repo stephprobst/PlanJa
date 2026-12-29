@@ -54,3 +54,5 @@ Open `demo/project.yaml` in your editor. Find `Release` and change
 `depends_on: [Review, Migration]` to `depends_on: [Review]`.
 Save the file and watch the arrow from **Rehearse migration** disappear.
 Press **Ctrl+C** in the terminal to stop PlanJa.
+
+To [work with a coding agent](https://github.com/stephprobst/PlanJa/blob/main/docs/user-guide.md#work-with-a-coding-agent), run `planja agents install demo`.
