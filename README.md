@@ -102,7 +102,8 @@ Choose `string`, `number`, `boolean` or `url`. Use `required: true` to
 require a field. Limit choices with `options` of the same type. Set `label`
 to change the displayed name and `unit` to add text such as `days`.
 Visibility defaults to `both`. Use `card`, `drawer` or `hidden` to limit
-where a value appears. Hidden fields still work in searches and filters.
+where a value appears. Click a `url` field on a card or in the drawer to
+open it in a new tab. Hidden fields still work in searches and filters.
 Keep `id`, `title`, `description`, `status`, `badges` and `depends_on`
 for PlanJa.
 
