@@ -73,6 +73,17 @@ Save the settings. In `project.yaml`, add `phase: Pilot` below
 **Launch phase** in the drawer. You can now filter by **Pilot**. Change
 `show_in` to `both` to show the phase on the card too.
 
+### When to run `planja schema`
+
+Your editor uses two schema files to suggest fields, allowed values and
+card IDs. `planja init` creates these files, and `planja run` updates them
+automatically when you save valid changes to `project.yaml` or `config.yaml`.
+
+If you add `phase` while PlanJa is stopped, save `config.yaml` and run
+`planja schema demo` from the folder that contains `demo`. This refreshes
+suggestions without opening the map. In VS Code, press **Ctrl+Space**
+after `phase: ` in `project.yaml` to see `Pilot` and `Rollout`.
+
 ## Keep meeting notes
 
 Create `demo/status.md` and open **Status** in the browser. Try a short
