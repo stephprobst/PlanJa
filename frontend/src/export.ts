@@ -26,6 +26,7 @@ function paintArrows(viewport: HTMLElement, ctx: CanvasRenderingContext2D) {
 
 export async function exportMap(nodes: Node[], name: string) {
   const viewport = document.querySelector<HTMLElement>('.react-flow__viewport')!
+  await document.fonts.ready
   const bounds = getNodesBounds(nodes)
   const width = Math.ceil(bounds.width + 140)
   const height = Math.ceil(bounds.height + 140)
@@ -46,8 +47,12 @@ export async function exportMap(nodes: Node[], name: string) {
     width,
     height,
     pixelRatio: ratio,
-    skipFonts: true,
-    filter: (node) => !node.classList?.contains('react-flow__edges'),
+    // Kalam is already inlined in the application stylesheet.
+    fontEmbedCSS: Array.from(document.querySelector<HTMLLinkElement>('link[rel="stylesheet"]')!.sheet!.cssRules)
+      .filter((rule) => rule instanceof CSSFontFaceRule)
+      .map((rule) => rule.cssText)
+      .join('\n'),
+    filter: (node) => !node.classList?.contains('react-flow__edges') && !node.classList?.contains('edit-only'),
     style: { transform: `translate(${x}px, ${y}px)` },
   })
   ctx.drawImage(cards, 0, 0)
@@ -105,6 +110,7 @@ function snapshot(
       config: { card, statuses, badges, fields },
       cards,
       edges: plan.edges.filter(({ source, target }) => visible.has(source) && visible.has(target)),
+      annotations: plan.annotations,
       layout: Object.fromEntries(cards.map(({ id }) => [id, positions[id]])),
       project: '',
       revision: '',
@@ -143,7 +149,7 @@ export async function exportHtml(
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; base-uri 'none'">
 <title>PlanJa</title>
 <style>${css}</style>
 </head>

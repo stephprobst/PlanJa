@@ -364,7 +364,10 @@ def test_history_is_read_only(client: httpx.Client, tmp_path: Path) -> None:
     unrelated = commit(tmp_path, "Unrelated")
     (tmp_path / "status.md").write_text("Meeting one")
     notes = commit(tmp_path, "Meeting #1 — approved")
-    (tmp_path / "layout.yaml").write_text("api: [20, 40]")
+    (tmp_path / "layout.yaml").write_text(
+        "api: [20, 40]\n_annotations:\n"
+        "- {type: text, x: 8, y: 2, color: '#556677', font_size: 24, text: Review}\n"
+    )
     layout = commit(tmp_path, "Arrange")
     (tmp_path / "project.yaml").write_text("{}")
     (tmp_path / "status.md").write_text("Unsaved")
@@ -388,12 +391,14 @@ def test_history_is_read_only(client: httpx.Client, tmp_path: Path) -> None:
         assert client.get("/api/history/" + invalid).status_code == 404
 
     arranged = client.get("/api/history/" + layout).json()
+    assert arranged["annotations"][0]["text"] == "Review"
     assert arranged["layout"] == {"API": [20, 40]}
     assert arranged["statusMarkdown"] == "Meeting one"
     assert arranged["project"] == live["project"]
     assert arranged["revision"] != live["revision"]
     assert len(arranged["cards"]) == 6
     first = client.get("/api/history/" + initial).json()
+    assert first["annotations"] == []
     assert first["layout"] == {}
     assert first["statusMarkdown"] is None
     assert client.get("/api/snapshot").json() == live
@@ -449,3 +454,33 @@ def test_history_follows_merges_on_current_branch(tmp_path: Path) -> None:
     history = History(tmp_path)
     assert [c["hash"] for c in history.commits()] == [merge, first]
     assert history.snapshot(merge)["statusMarkdown"] == "Approved"
+
+
+def test_annotation_updates(client: httpx.Client, tmp_path: Path) -> None:
+    client.headers["origin"] = str(client.base_url).rstrip("/")
+    before = (tmp_path / "project.yaml").read_bytes()
+    snapshot = client.get("/api/snapshot").json()
+    assert snapshot["annotations"] == []
+    note = {
+        "type": "text",
+        "text": "A\nB",
+        "color": "#006699",
+        "font_size": 14,
+        "x": 1,
+        "y": -3,
+    }
+    change = {"revision": snapshot["revision"], "positions": {}}
+    for invalid in [{"color": "red"}, {"x": "2"}, {"background": "#FFFFFF"}]:
+        response = client.put(
+            "/api/layout", json={**change, "annotations": [note | invalid]}
+        )
+        assert response.status_code == 422
+    response = client.put("/api/layout", json={**change, "annotations": [note]})
+    assert response.status_code == 200
+    assert (
+        client.put("/api/layout", json={**change, "annotations": []}).status_code == 409
+    )
+    current = client.get("/api/snapshot").json()
+    assert current["annotations"] == [note]
+    assert current["layout"] == {}
+    assert before == (tmp_path / "project.yaml").read_bytes()

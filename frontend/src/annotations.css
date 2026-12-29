@@ -1,0 +1,91 @@
+@font-face {
+  font-family: Kalam;
+  src: url('@fontsource/kalam/files/kalam-latin-400-normal.woff2?inline') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: Kalam;
+  src: url('@fontsource/kalam/files/kalam-latin-ext-400-normal.woff2?inline') format('woff2');
+  unicode-range: U+0100-024F, U+1E00-1EFF;
+  font-display: swap;
+}
+.note-text {
+  font-family: Kalam, sans-serif;
+  line-height: 1.35;
+  white-space: pre;
+  background: transparent;
+  position: relative;
+  text-align: left;
+}
+textarea.note-text {
+  display: block;
+  field-sizing: content;
+  min-width: 5em;
+  min-height: 1.35em;
+  resize: none;
+  overflow: hidden;
+  border: none;
+  padding: 0;
+  outline: 1px dashed var(--accent);
+  outline-offset: 4px;
+}
+.note-selection {
+  position: absolute;
+  inset: -4px;
+  pointer-events: none;
+  border: 1px dashed var(--accent);
+  border-radius: 3px;
+}
+.react-flow__node.annotation-box {
+  pointer-events: none !important;
+}
+.note-box {
+  overflow: visible;
+}
+.annotation-box .react-flow__resize-control.handle {
+  pointer-events: auto;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--surface);
+  border: 1.5px solid var(--accent);
+}
+.note-draw {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  touch-action: none;
+  cursor: crosshair;
+}
+.note-draw.text {
+  cursor: text;
+}
+.tools.note-properties {
+  bottom: calc(100% + 8px);
+  right: 0;
+  gap: 6px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.note-properties label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.note-properties input[type='number'] {
+  width: 58px;
+  padding: 5px;
+  border-radius: 6px;
+  background: var(--soft);
+  color: var(--text);
+}
+.note-properties input[type='color'] {
+  width: 28px;
+  height: 32px;
+  margin: 0 5px;
+  cursor: pointer;
+}
+.note-properties input::-webkit-color-swatch {
+  border-radius: 6px;
+  border: 1px solid var(--border);
+}

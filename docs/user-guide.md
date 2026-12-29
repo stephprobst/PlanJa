@@ -84,6 +84,27 @@ If you add `phase` while PlanJa is stopped, save `config.yaml` and run
 suggestions without opening the map. In VS Code, press **Ctrl+Space**
 after `phase: ` in `project.yaml` to see `Pilot` and `Rollout`.
 
+## Add text and boxes to the map
+
+Unlock the layout if needed. Use the two icons beside the lock.
+
+- **Add text** (T). Click the map and type. Press **Enter** for each new
+  line. Click outside the text or press **Ctrl+Enter** to save. Double-click
+  the text to edit it. Press **Esc** to cancel an edit.
+- **Draw box** (rectangle). Drag from one corner to the opposite corner.
+  Drag the outline to move it or a corner to resize it. You can still
+  select and move cards inside the box.
+
+Drag text to move it. Select text or a box outline to change its colour,
+adjust the font size or line width, or delete it.
+
+PlanJa saves annotations under `_annotations` in `layout.yaml`. The `x` and
+`y` coordinates mark the top left corner. **Auto layout** moves only cards.
+Annotations stay visible when you filter cards and appear in both PNG
+and HTML exports. Check them before sharing a filtered map.
+
+![A box around three release checks and a handwritten reminder beside it](annotations.png)
+
 ## Keep meeting notes
 
 Create `demo/status.md` and open **Status** in the browser. Try a short

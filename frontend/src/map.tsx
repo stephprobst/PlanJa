@@ -11,10 +11,11 @@ import {
   type EdgeProps,
 } from '@xyflow/react'
 import { Focus, Lock, LockOpen, Map as MapIcon, Maximize, Minus, Plus, Undo2, Workflow } from 'lucide-react'
+import { MapAnnotation, useAnnotations, type AnnotationNode } from './annotations'
 import { MapCard, type MapNode } from './cards'
 import { matches, type Layout, type Plan, type Settings } from './plan'
 
-const nodeTypes = { card: MapCard }
+const nodeTypes = { card: MapCard, annotation: MapAnnotation }
 const snap: [number, number] = [20, 20]
 
 function Arrow(props: EdgeProps) {
@@ -40,7 +41,9 @@ type Props = {
   select: (id?: string) => void
   visit: (id: string) => void
   readOnly: false | 'copy' | 'commit'
-  beginDrag: () => void
+  beginDrag: (cancel?: () => void) => void
+  holdUpdates: () => () => void
+  saveAnnotations: (notes: Plan['annotations']) => void
   drag: (id: string, x: number, y: number, done: boolean) => void
   reset: () => void
   undo?: () => void
@@ -58,6 +61,8 @@ export function MapView({
   visit,
   readOnly,
   beginDrag,
+  holdUpdates,
+  saveAnnotations,
   drag,
   reset,
   undo,
@@ -121,10 +126,19 @@ export function MapView({
     [cardData, positions, focus, relations, config, filters],
   )
   const canMove = !readOnly && !disabled && !locked
+  const notes = useAnnotations(plan.annotations, {
+    enabled: canMove, clearCard: () => select(), beginDrag, holdUpdates, save: saveAnnotations,
+  })
+
+  function move(node: MapNode | AnnotationNode, done: boolean) {
+    if (node.type === 'annotation') notes.drag(node, done)
+    else drag(node.id, node.position.x, node.position.y, done)
+  }
   return (
     <>
-      <ReactFlow<MapNode>
-        nodes={nodes}
+      <ReactFlow<MapNode | AnnotationNode>
+        nodes={[...nodes, ...notes.nodes]}
+        onNodesChange={notes.measure}
         edges={edges}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
@@ -142,23 +156,48 @@ export function MapView({
         deleteKeyCode={null}
         selectionKeyCode={null}
         onKeyDown={(e) => {
+          if (e.target instanceof HTMLTextAreaElement) return
           const id = (e.target as HTMLElement).closest<HTMLElement>('.react-flow__node')?.dataset.id
           if (id && (e.key === 'Enter' || e.key === ' ')) {
             e.preventDefault()
-            select(id)
+            const note = notes.nodes.find((node) => node.id === id)
+            if (note) notes.choose(note.data.index, note.data.note.type === 'text')
+            else {
+              notes.clear()
+              select(id)
+            }
           }
         }}
-        onNodeClick={(_, node) => select(node.id)}
-        onNodeMouseEnter={(_, node) => setHover(node.id)}
+        onNodeClick={(_, node) => {
+          if (node.type === 'annotation') {
+            if (!node.data.edit) notes.choose(node.data.index)
+          } else {
+            notes.clear()
+            select(node.id)
+          }
+        }}
+        onNodeDoubleClick={(_, node) => {
+          if (node.type === 'annotation' && node.data.note.type === 'text') notes.choose(node.data.index, true)
+        }}
+        onNodeMouseEnter={(_, node) => { if (node.type === 'card') setHover(node.id) }}
         onNodeMouseLeave={() => setHover(undefined)}
         onPaneClick={() => {
+          notes.clear()
           select()
           setHover(undefined)
         }}
-        onNodeDragStart={beginDrag}
-        onNodeDrag={(_, node) => drag(node.id, node.position.x, node.position.y, false)}
+        onNodeDragStart={(_, node) => {
+          if (node.type === 'annotation') {
+            notes.choose(node.data.index)
+            notes.begin()
+          } else {
+            notes.clear()
+            beginDrag()
+          }
+        }}
+        onNodeDrag={(_, node) => move(node, false)}
         onNodeDragStop={(event, node) => {
-          if (event.type !== 'touchcancel') drag(node.id, node.position.x, node.position.y, true)
+          if (event.type !== 'touchcancel') move(node, true)
         }}
         onMove={(_, viewport) => setZoom(viewport.zoom)}
         onMoveEnd={(_, viewport) => change({ viewport })}
@@ -167,7 +206,8 @@ export function MapView({
         {zoom > 0.28 && <Background gap={20} size={1.3} color="var(--dots)" />}
         {mini && <MiniMap position="bottom-left" pannable zoomable nodeColor="var(--line)" />}
       </ReactFlow>
-      {!visible.size && (
+      {notes.overlay}
+      {!visible.size && !notes.nodes.length && (
         <div className="empty">
           {plan.cards.length ? (
             <>
@@ -216,6 +256,7 @@ export function MapView({
       )}
       {!readOnly && (
         <div className="tools layout">
+          {notes.controls}
           <button
             title={locked ? 'Unlock layout' : 'Lock layout'}
             disabled={disabled}

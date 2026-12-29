@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useHistory } from './history'
 import { api } from './session'
-import { place, type Layout, type Plan } from './plan'
+import { place, type Annotation, type Layout, type Plan } from './plan'
 
+type SaveOptions = { reset?: boolean; previous?: Layout; annotations?: Annotation[] }
 type Snapshot = Omit<Plan, 'config'> & { config: Plan['config'] | null }
 
 export function useProject(standalone?: Plan) {
@@ -20,18 +21,26 @@ export function useProject(standalone?: Plan) {
   const request = useRef(0)
   const blocked = useRef(false)
 
-  // Keep the revision from the start of the drag, even if a file changes
-  // while the pointer is down. A stale drop must reach the conflict check.
-  function beginDrag() {
+  // Keep the revision from the start of a drag or text edit until it is
+  // saved or cancelled. A stale change must reach the conflict check.
+  const holdUpdates = useCallback(() => {
+    let release!: () => void
+    const editing = new Promise<void>((resolve) => { release = resolve })
+    pending.current = pending.current.then(() => editing)
+    return release
+  }, [])
+
+  function beginDrag(onCancel?: () => void) {
     finishDrag.current?.(true)
-    const dragging = new Promise<void>((resolve) => {
-      finishDrag.current = (cancel) => {
-        finishDrag.current = null
-        if (cancel) setPositions(positions)
-        resolve()
+    const release = holdUpdates()
+    finishDrag.current = (cancel) => {
+      finishDrag.current = null
+      if (cancel) {
+        setPositions(positions)
+        onCancel?.()
       }
-    })
-    pending.current = pending.current.then(() => dragging)
+      release()
+    }
   }
 
   useEffect(() => {
@@ -46,7 +55,7 @@ export function useProject(standalone?: Plan) {
         if (finishDrag.current === finish) finish(true)
       }, 0)
     }
-    const events = ['mouseup', 'touchend', 'touchcancel', 'blur']
+    const events = ['mouseup', 'pointerup', 'pointercancel', 'touchend', 'touchcancel', 'blur']
     for (const event of events) window.addEventListener(event, ended, true)
     return () => {
       for (const event of events) window.removeEventListener(event, ended, true)
@@ -54,8 +63,9 @@ export function useProject(standalone?: Plan) {
     }
   }, [standalone, paused])
 
-  const save = useCallback((changes: Layout, reset = false, previous?: Layout) => {
+  const save = useCallback((changes: Layout, { reset = false, previous, annotations }: SaveOptions = {}) => {
     finishDrag.current?.(false)
+    if (annotations) setSnapshot((plan) => plan && { ...plan, annotations })
     setUndo(undefined)
     // Finish earlier drops before using the revision they returned.
     const write = pending.current.then(async () => {
@@ -66,6 +76,7 @@ export function useProject(standalone?: Plan) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             positions: changes,
+            annotations,
             generated: reset ? undefined : generated.current,
             revision: revision.current,
             reset,
@@ -147,5 +158,5 @@ export function useProject(standalone?: Plan) {
     }
   }, [standalone, paused])
 
-  return { timeline, snapshot, positions, setPositions, connection, failure, beginDrag, save, undo }
+  return { timeline, snapshot, positions, setPositions, connection, failure, beginDrag, holdUpdates, save, undo }
 }

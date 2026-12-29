@@ -557,6 +557,11 @@ a,
 .error svg {
   color: #e04141;
 }
+@media (max-width: 1150px) {
+  .layout .caption {
+    display: none;
+  }
+}
 @media (max-width: 1050px) {
   .caption,
   .search kbd {

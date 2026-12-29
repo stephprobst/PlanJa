@@ -123,10 +123,17 @@ class History:
         files = self._files(sha)
         plan = parse_plan(files["config.yaml"], files["project.yaml"])
         ids = {card["id"].lower(): card["id"] for card in plan["cards"]}
-        plan.update(revision="", layout={}, layoutValid=True, statusMarkdown=None)
+        plan.update(
+            revision="",
+            layout={},
+            annotations=[],
+            layoutValid=True,
+            statusMarkdown=None,
+        )
         try:
-            positions = parse_layout(Path("layout.yaml"), files.get("layout.yaml"))
-            plan["layout"] = canonical(positions, ids)
+            layout = parse_layout(Path("layout.yaml"), files.get("layout.yaml"))
+            plan["layout"] = canonical(layout.positions, ids)
+            plan["annotations"] = [item.model_dump() for item in layout.annotations]
         except Invalid as error:
             plan["layoutValid"] = False
             plan["diagnostics"].extend(error.diagnostics)

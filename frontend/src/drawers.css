@@ -4,6 +4,11 @@ main:has(.status-drawer) {
 .status-drawer + div {
   container-type: inline-size;
 }
+@container (width < 1060px) {
+  .layout .caption, .legend {
+    display: none;
+  }
+}
 @container (width < 580px) {
   .tools.layout {
     bottom: 80px;

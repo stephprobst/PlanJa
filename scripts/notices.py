@@ -44,7 +44,7 @@ def notices() -> str:
         (
             "Lucide provides the icons. Some come from Feather. The PNG exporter uses\n"
             "html-to-image, a fork of [dom-to-image](https://github.com/tsayen/dom-to-image).\n"
-            "PlanJa uses the fonts on your device."
+            "PlanJa bundles Kalam for annotations and uses your device fonts elsewhere."
         ),
     ]
     for text, names in groups.items():

@@ -275,7 +275,7 @@ export function Toolbar({
           <button
             ref={exportButton}
             className="primary"
-            disabled={!visible.size || busy || unavailable}
+            disabled={(!visible.size && !plan.annotations.length) || busy || unavailable}
             aria-expanded={menu === 'export'}
             title="Export map"
             onClick={() => {
