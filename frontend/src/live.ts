@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useHistory } from './history'
+import { api } from './session'
 import { place, type Layout, type Plan } from './plan'
 
 type Snapshot = Omit<Plan, 'config'> & { config: Plan['config'] | null }
@@ -32,7 +33,7 @@ export function useProject(standalone?: Plan) {
     pending.current = pending.current.then(async () => {
       if (blocked.current) return
       try {
-        const response = await fetch('/api/layout', {
+        const response = await api('layout', {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ positions: changes, revision: revision.current, reset }),
@@ -55,7 +56,7 @@ export function useProject(standalone?: Plan) {
       await writes
       if (current !== request.current) return
       try {
-        const response = await fetch('/api/snapshot')
+        const response = await api('snapshot')
         if (!response.ok) throw new Error()
         const data: Snapshot = await response.json()
         if (request.current !== current) return
@@ -74,24 +75,30 @@ export function useProject(standalone?: Plan) {
           setConnection('Cannot read the project. Check the server and reload.')
       }
     }
-    let events: EventSource
+    const controller = new AbortController()
+    const { signal } = controller
     let retry: number | undefined
-    function connect() {
-      events = new EventSource('/api/events')
-      events.onopen = events.onmessage = refresh
-      events.onerror = () => {
+    async function connect() {
+      try {
+        // EventSource cannot send the Authorization header. Every chunk,
+        // including the initial greeting, is a signal to read the latest plan.
+        const response = await api('events', { signal })
+        if (!response.ok || !response.body) throw new Error()
+        const reader = response.body.getReader()
+        while (!(await reader.read()).done) void refresh()
+      } catch {
+        if (signal.aborted) return
+      }
+      if (!signal.aborted) {
         setConnection('Connection lost. Trying to reconnect…')
-        // A refused connection can stop the browser's built-in retries.
-        events.close()
         retry = window.setTimeout(connect, 2500)
       }
     }
-    connect()
-    void refresh()
+    void connect()
     return () => {
+      controller.abort()
       request.current++
       clearTimeout(retry)
-      events.close()
     }
   }, [save, standalone, paused])
 
