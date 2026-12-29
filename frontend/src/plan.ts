@@ -7,12 +7,15 @@ export type Config = {
   card: { width: number; height: number }
   statuses: Record<string, Label>
   badges: Record<string, Label>
-  fields: Record<string, {
-    type: string
-    label: string
-    unit?: string
-    show_in: 'both' | 'drawer' | 'card' | 'hidden'
-  }>
+  fields: Record<
+    string,
+    {
+      type: string
+      label: string
+      unit?: string
+      show_in: 'both' | 'drawer' | 'card' | 'hidden'
+    }
+  >
 }
 export type Card = {
   id: string
@@ -108,27 +111,39 @@ export function filterGroups({ cards, config }: Plan) {
     Object.entries(entries).map(([value, { label }]) => ({ value, label }))
   return [
     { key: 'status', title: 'Status', options: labels(config.statuses) },
-    { key: 'completion', title: 'Completion', options: ['Complete', 'Incomplete'].map(value => ({ value, label: value })) },
+    {
+      key: 'completion',
+      title: 'Completion',
+      options: ['Complete', 'Incomplete'].map((value) => ({ value, label: value })),
+    },
     { key: 'badges', title: 'Badges', options: labels(config.badges) },
     ...Object.entries(config.fields).map(([key, field]) => {
-      const values = cards.flatMap(c => Object.hasOwn(c.fields, key) ? [String(c.fields[key])] : [])
+      const values = cards.flatMap((c) => (Object.hasOwn(c.fields, key) ? [String(c.fields[key])] : []))
       return {
-        key: 'field.' + key, title: field.label,
-        options: [...new Set(values)].sort().map(value => ({ value, label: value || '(empty)' })),
+        key: 'field.' + key,
+        title: field.label,
+        options: [...new Set(values)].sort().map((value) => ({ value, label: value || '(empty)' })),
       }
     }),
-  ].filter(group => group.options.length)
+  ].filter((group) => group.options.length)
 }
 
 export function matches(card: Card, config: Config, filters: Filters) {
   const props = properties(card, config)
   return Object.entries(filters).every(([key, choices]) =>
-    choices.some(value => props[key]?.includes(value)))
+    choices.some((value) => props[key]?.includes(value)),
+  )
 }
 
 export function searchText(card: Card, config: Config) {
   return [
-    card.id, card.title, card.description, ...Object.values(properties(card, config)).flat(),
-    config.statuses[card.status]?.label, ...card.badges.map(b => config.badges[b].label),
-  ].join(' ').toLowerCase()
+    card.id,
+    card.title,
+    card.description,
+    ...Object.values(properties(card, config)).flat(),
+    config.statuses[card.status]?.label,
+    ...card.badges.map((b) => config.badges[b].label),
+  ]
+    .join(' ')
+    .toLowerCase()
 }
