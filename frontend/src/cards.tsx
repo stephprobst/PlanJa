@@ -60,8 +60,18 @@ function Fields({ card, config, view }: MapNode['data'] & { view: 'card' | 'draw
         <div key={key}>
           <dt>{label}</dt>
           <dd>
-            {view === 'drawer' && url ? (
-              <a href={url} target="_blank" rel="noopener noreferrer">
+            {url ? (
+              <a
+                className="nodrag nopan"
+                href={url}
+                title={url}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(event) => event.stopPropagation()}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') event.stopPropagation()
+                }}
+              >
                 {text}
               </a>
             ) : (
