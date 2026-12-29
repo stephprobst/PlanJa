@@ -25,7 +25,7 @@ from .layout import (
     read_layout,
     save_layout,
 )
-from .model import Invalid, load_plan, problem, read_status, refresh_schemas
+from .model import Invalid, Unreadable, load_plan, problem, read_status, refresh_schemas
 
 logger = logging.getLogger(__name__)
 PORT = 8765
@@ -48,6 +48,7 @@ class Project:
         self.layout_issues: list[dict] = []
         self.status: str | None = None
         self.status_issues: list[dict] = []
+        self.retry_files: set[str] = set()
         self.lock = Lock()
 
     def _refresh_plan(self) -> None:
@@ -57,6 +58,8 @@ class Project:
             self.plan_issues = list(self.plan["diagnostics"])
         except Invalid as exc:
             self.plan_issues = exc.diagnostics
+            if isinstance(exc, Unreadable):
+                self.retry_files.update(PLAN_FILES)
             return
         try:
             refresh_schemas(self.directory, self.plan)
@@ -75,23 +78,36 @@ class Project:
 
     def refresh(self, files: set[str]) -> bool:
         with self.lock:
-            changed = bool(files & PLAN_FILES)
-            if changed:
+            # Timeout ticks retry only failed reads. Don't send another
+            # update for the same error on every tick.
+            files = files | self.retry_files
+            self.retry_files = set()
+            changed = False
+            if files & PLAN_FILES:
+                previous = self.plan_issues
                 self._refresh_plan()
+                changed = not self.retry_files or previous != self.plan_issues
             if "status.md" in files:
-                changed = True
                 try:
                     self.status = read_status(self.directory)
                     self.status_issues = []
+                    changed = True
                 except Invalid as exc:
-                    self.status = None
+                    if isinstance(exc, Unreadable):
+                        self.retry_files.add("status.md")
+                    else:
+                        self.status = None
+                    changed |= self.status_issues != exc.diagnostics
                     self.status_issues = exc.diagnostics
             if "layout.yaml" in files:
                 try:
                     positions, revision = read_layout(self.path)
                 except Invalid as exc:
+                    if isinstance(exc, Unreadable):
+                        self.retry_files.add("layout.yaml")
+                    changed |= self.layout_issues != exc.diagnostics
                     self.layout_issues = exc.diagnostics
-                    return True
+                    return changed
                 # A save through this server already updated the cached revision.
                 if self.layout_issues or revision != self.revision:
                     self.positions, self.revision = positions, revision
@@ -158,7 +174,7 @@ def create_app(
                     rust_timeout=500,
                     yield_on_timeout=True,
                 ):
-                    if not changes and not watch_failed:
+                    if not changes and not watch_failed and not project.retry_files:
                         continue
                     # After a restart, catch up even if no more edits arrive.
                     files = (

@@ -2,18 +2,17 @@
 
 import hashlib
 import re
-import stat
 import sys
-import time
-from collections.abc import Callable
+from copy import deepcopy
 from io import StringIO
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 
 from pydantic import BaseModel, ConfigDict, StrictBool, StrictFloat
 from ruamel.yaml import YAML
+from ruamel.yaml.comments import CommentedMap, CommentedSeq
 
-from .model import Invalid, parse_document, problem
+from .files import replace_file
+from .model import Invalid, parse_document, read_optional
 from .schemas import ID_PATTERN
 
 type Positions = dict[str, tuple[float, float]]
@@ -24,37 +23,12 @@ class LayoutChange(BaseModel):
 
     revision: str
     positions: dict[str, tuple[StrictFloat, StrictFloat]]
+    generated: dict[str, tuple[StrictFloat, StrictFloat]] = {}
     reset: StrictBool = False
 
 
 class Conflict(Exception):
     """The layout or project changed before the browser saved."""
-
-
-def _retry_locked[T](operation: Callable[[], T]) -> T:
-    # Windows file locks can briefly prevent both reads and replacement.
-    for delay in (0.05, 0.1, 0.2):
-        try:
-            return operation()
-        except PermissionError:
-            time.sleep(delay)
-    return operation()
-
-
-def _read_bytes(path: Path) -> bytes | None:
-    def read() -> bytes:
-        if not stat.S_ISREG(path.stat(follow_symlinks=False).st_mode):
-            raise Invalid([problem(path, "Use a regular file for the layout.")])
-        return path.read_bytes()
-
-    try:
-        return _retry_locked(read)
-    except FileNotFoundError:
-        return None
-    except OSError as exc:
-        raise Invalid(
-            [problem(path, f"Check access to the layout. {exc.strerror}")]
-        ) from exc
 
 
 def _revision(path: Path, data: bytes | None) -> str:
@@ -64,7 +38,7 @@ def _revision(path: Path, data: bytes | None) -> str:
 
 
 def read_layout(path: Path) -> tuple[Positions, str]:
-    data = _read_bytes(path)
+    data = read_optional(path)
     return parse_layout(path, data), _revision(path, data)
 
 
@@ -112,7 +86,9 @@ def canonical(positions: Positions, ids: dict[str, str]) -> Positions:
 def save_layout(
     path: Path, change: LayoutChange, ids: dict[str, str]
 ) -> tuple[Positions, str]:
-    existing, revision = read_layout(path)
+    original = read_optional(path)
+    existing = parse_layout(path, original)
+    revision = _revision(path, original)
     if revision != change.revision:
         raise Conflict("The layout changed. Reload the map before moving cards.")
     changes = canonical(change.positions, ids)
@@ -122,31 +98,48 @@ def save_layout(
         raise Conflict("The list of cards changed. Reload before arranging the map.")
 
     result = {} if change.reset else canonical(existing, ids)
+    # Generated positions are suggestions from the start of a drag.
+    # A card may have been renamed, removed or positioned since then.
+    if not change.reset:
+        for key, point in change.generated.items():
+            if current := ids.get(key.lower()):
+                result.setdefault(current, point)
     result.update(changes)
-    data = _encode(result)
-    with NamedTemporaryFile(dir=path.parent, delete_on_close=False) as temp:
-        temp.write(data)
-        temp.close()
+    data = _encode(result, original)
 
-        def replace() -> None:
-            # Check for external edits again after each wait.
-            if _revision(path, _read_bytes(path)) != revision:
-                raise Conflict("The layout changed. Reload before saving.")
-            Path(temp.name).replace(path)
+    def check_revision() -> None:
+        if _revision(path, read_optional(path)) != revision:
+            raise Conflict("The layout changed. Reload before saving.")
 
-        _retry_locked(replace)
+    replace_file(path, data, check_revision)
     return result, _revision(path, data)
 
 
-def _encode(positions: Positions) -> bytes:
-    yaml = YAML(typ="safe", pure=True)
-    yaml.sort_base_mapping_type_on_output = False
+def _encode(positions: Positions, original: bytes | None) -> bytes:
+    # Only use the round-trip loader after the safe parser validated the file.
+    yaml = YAML(typ="rt")
+    document = yaml.load(original) if original and b"#" in original else CommentedMap()
+    keys = {key.lower(): key for key in positions}
+    for key in list(document):
+        current = keys.get(key.lower())
+        if current is None:
+            del document[key]
+        elif current != key:
+            document[current] = document.pop(key)
+            if key in document.ca.items:
+                document.ca.items[current] = document.ca.items.pop(key)
+
+    for key, xy in positions.items():
+        values = [int(n) if n.is_integer() else n for n in xy]
+        if key in document:
+            # Keep coordinate comments without moving any YAML aliases.
+            pair = deepcopy(document[key])
+            pair[0], pair[1] = values
+        else:
+            pair = CommentedSeq(values)
+            pair.fa.set_flow_style()
+        document[key] = pair
+
     stream = StringIO()
-    yaml.dump(
-        {
-            key: [int(n) if n.is_integer() else n for n in xy]
-            for key, xy in positions.items()
-        },
-        stream,
-    )
+    yaml.dump(document, stream)
     return stream.getvalue().encode()

@@ -1,9 +1,10 @@
+import os
 from pathlib import Path
 
 import pytest
 
 from planja.layout import Conflict, LayoutChange, read_layout, save_layout
-from planja.model import Invalid
+from planja.model import Invalid, initialize, load_plan, refresh_schemas
 
 
 @pytest.mark.parametrize(
@@ -50,6 +51,52 @@ def test_external_edits_and_complete_reset(tmp_path: Path) -> None:
     with pytest.raises(Conflict):
         save_layout(path, change, ids)
     assert path.read_text() == "API: [100, 200]"
+
+
+def test_generated_positions_only_fill_missing_cards(tmp_path: Path) -> None:
+    path = tmp_path / "layout.yaml"
+    path.write_text("A: [1, 2]")
+    change = LayoutChange(
+        revision=read_layout(path)[1],
+        positions={"B": (3, 4)},
+        generated={"Removed": (0, 0), "a": (0, 0), "B": (0, 0), "c": (5, 6)},
+    )
+    ids = {"a": "A", "b": "B", "c": "C"}
+    saved, revision = save_layout(path, change, ids)
+    assert saved == {"A": (1, 2), "B": (3, 4), "C": (5, 6)}
+    assert read_layout(path) == (saved, revision)
+    change.revision = revision
+    change.positions = {"Removed": (7, 8)}
+    with pytest.raises(ValueError):
+        save_layout(path, change, ids)
+
+
+def test_save_keeps_layout_comments(tmp_path: Path) -> None:
+    path = tmp_path / "layout.yaml"
+    path.write_text("# Plan\nApi: [1, 2] # Start here\nB:\n- 3 # x\n- 4 # y\n")
+    change = LayoutChange(
+        revision=read_layout(path)[1], positions={"API": (5, 6), "B": (7, 8)}
+    )
+    saved = save_layout(path, change, {"api": "API", "b": "B"})
+    assert read_layout(path) == saved
+    for comment in ("# Plan", "# Start here", "# x", "# y"):
+        assert comment in path.read_text()
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX file permissions")
+def test_replacements_keep_permissions(tmp_path: Path) -> None:
+    initialize(tmp_path)
+    path = tmp_path / "layout.yaml"
+    schema = tmp_path / "project.schema.json"
+    path.write_text("A: [1, 2]")
+    path.chmod(0o664)
+    schema.chmod(0o640)
+    change = LayoutChange(revision=read_layout(path)[1], positions={"A": (5, 6)})
+    save_layout(path, change, {"a": "A"})
+    (tmp_path / "project.yaml").write_text("{}")
+    refresh_schemas(tmp_path, load_plan(tmp_path))
+    assert path.stat().st_mode & 0o777 == 0o664
+    assert schema.stat().st_mode & 0o777 == 0o640
 
 
 def test_refuse_layout_symlink(tmp_path: Path) -> None:

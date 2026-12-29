@@ -7,7 +7,7 @@ import { exportHtml, exportMap, type ExportFormat, type Standalone } from './exp
 import { HistoryPicker } from './history'
 import { useProject } from './live'
 import { MapView } from './map'
-import { filterGroups, matches, place, settingsFor, type Plan, type Settings } from './plan'
+import { filterGroups, matches, place, settingsFor, type Layout, type Plan, type Settings } from './plan'
 import { startSession } from './session'
 import { Toolbar } from './toolbar'
 import '@xyflow/react/dist/style.css'
@@ -22,7 +22,7 @@ function Project({ plan, live }: { plan: Plan; live: ReturnType<typeof useProjec
   const [saved, setSettings] = useState(() => standalone?.settings ?? settingsFor(key))
   const [selection, select] = useState<string>()
   const [busy, setBusy] = useState(false)
-  const { setPositions, failure, save, timeline } = live
+  const { setPositions, failure, save, timeline, undo } = live
   const { current, version, error, loading } = timeline
   const positions = version?.positions ?? live.positions
   const readOnly = standalone ? 'copy' : current ? 'commit' : false
@@ -113,9 +113,12 @@ function Project({ plan, live }: { plan: Plan; live: ReturnType<typeof useProjec
       )
     )
       return
-    const layout = place(plan, true)
+    arrange(place(plan, true), positions)
+  }
+
+  function arrange(layout: Layout, previous?: Layout) {
     setPositions(layout)
-    save(layout, true)
+    save(layout, true, previous)
     requestAnimationFrame(() => flow.fitView({ padding: 0.1, maxZoom: 1.15 }))
   }
 
@@ -157,6 +160,7 @@ function Project({ plan, live }: { plan: Plan; live: ReturnType<typeof useProjec
             {...{ plan, positions, visible, settings, change, select, visit, drag, reset, readOnly }}
             selected={selected?.id}
             beginDrag={live.beginDrag}
+            undo={undo ? () => arrange(undo) : undefined}
             disabled={!plan.layoutValid || !!failure}
           />
         </div>

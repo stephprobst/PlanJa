@@ -2,15 +2,16 @@
 
 import json
 import re
+import stat
 from dataclasses import dataclass
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 from typing import Any
 
 from pydantic import ValidationError
 from ruamel.yaml import YAML, YAMLError
 from ruamel.yaml.nodes import MappingNode, Node, SequenceNode
 
+from .files import replace_file, retry_locked
 from .schemas import BUILTINS, ID_PATTERN, MARKER, Config, project_schema
 
 PACKAGE = Path(__file__).parent
@@ -99,15 +100,33 @@ def parse_document(path: Path, data: str | bytes) -> Document:
         ) from error
 
 
-def _read(path: Path) -> bytes:
-    try:
-        if path.is_symlink() or not path.is_file():
+class Unreadable(Invalid):
+    """The file may become readable without another edit."""
+
+
+def read_optional(path: Path) -> bytes | None:
+    def read() -> bytes | None:
+        try:
+            mode = path.lstat().st_mode
+        except FileNotFoundError:
+            return None
+        if not stat.S_ISREG(mode):
             raise Invalid([problem(path, f"Provide a regular file named {path.name}.")])
         return path.read_bytes()
+
+    try:
+        return retry_locked(read)
     except OSError as error:
-        raise Invalid(
+        raise Unreadable(
             [problem(path, f"Check read access. {error.strerror}")]
         ) from error
+
+
+def _read(path: Path) -> bytes:
+    data = read_optional(path)
+    if data is None:
+        raise Unreadable([problem(path, f"Provide a regular file named {path.name}.")])
+    return data
 
 
 def read_yaml(path: Path) -> Any:
@@ -287,16 +306,7 @@ def parse_status(data: bytes | None) -> str | None:
 
 
 def read_status(directory: Path) -> str | None:
-    path = directory / "status.md"
-    try:
-        path.lstat()
-    except FileNotFoundError:
-        return None
-    except OSError as error:
-        raise Invalid(
-            [problem(path, f"Check read access. {error.strerror}")]
-        ) from error
-    return parse_status(_read(path))
+    return parse_status(read_optional(directory / "status.md"))
 
 
 def _schemas(plan: dict[str, Any]) -> dict[str, bytes]:
@@ -353,7 +363,4 @@ def refresh_schemas(directory: Path, plan: dict[str, Any]) -> None:
                 )
         updates[path] = contents
     for path, contents in updates.items():
-        with NamedTemporaryFile(dir=directory, delete_on_close=False) as target:
-            target.write(contents)
-            target.close()
-            Path(target.name).replace(path)
+        replace_file(path, contents)

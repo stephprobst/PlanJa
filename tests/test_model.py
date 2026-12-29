@@ -213,13 +213,32 @@ def test_invalid_yaml(tmp_path: Path, data: bytes) -> None:
         read_yaml(path)
 
 
+def test_read_retries_brief_project_lock(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    read = Path.read_bytes
+    attempts = 0
+
+    def locked_once(self: Path) -> bytes:
+        nonlocal attempts
+        if self == project:
+            attempts += 1
+            if attempts == 1:
+                raise PermissionError(13, "Access denied")
+        return read(self)
+
+    monkeypatch.setattr(Path, "read_bytes", locked_once)
+    assert load_plan(project.parent)["cards"]
+    assert attempts == 2
+
+
 def test_read_reports_file_check_error(
     project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def fail(self: Path) -> bool:
+    def fail(self: Path) -> None:
         raise OSError(5, "Drive unavailable")
 
-    monkeypatch.setattr(Path, "is_file", fail)
+    monkeypatch.setattr(Path, "lstat", fail)
     with pytest.raises(Invalid, match="project.yaml.*Drive unavailable"):
         read_yaml(project)
 

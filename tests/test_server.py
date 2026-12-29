@@ -139,6 +139,53 @@ def test_save_notifies_other_windows(client: httpx.Client) -> None:
         assert current["revision"] == saved.json()["revision"]
 
 
+@pytest.mark.parametrize(
+    "name", ["project.yaml", "config.yaml", "status.md", "layout.yaml"]
+)
+def test_watcher_retries_unreadable_file_without_another_edit(
+    client: httpx.Client, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    path = tmp_path / name
+    edits = {
+        "project.yaml": (tmp_path / "project.yaml")
+        .read_text()
+        .replace("Verify:", "Check:"),
+        "config.yaml": (tmp_path / "config.yaml")
+        .read_text()
+        .replace("width: 280", "width: 320"),
+        "status.md": "New notes",
+        "layout.yaml": "API: [2, 3]",
+    }
+    read = Path.read_bytes
+    locked = True
+
+    def intermittent(self: Path) -> bytes:
+        if self == path and locked:
+            raise OSError(5, "Drive unavailable")
+        return read(self)
+
+    monkeypatch.setattr(Path, "read_bytes", intermittent)
+    with client.stream("GET", "/api/events") as stream:
+        events = (line for line in stream.iter_lines() if line.startswith("data:"))
+        path.write_text(edits[name])
+        assert next(events)
+        failed = client.get("/api/snapshot").json()
+        assert failed["diagnostics"][0]["file"] == name
+        assert failed["cards"]
+        locked = False
+        assert next(events)
+        recovered = client.get("/api/snapshot").json()
+        assert not recovered["diagnostics"]
+        if name == "project.yaml":
+            assert recovered["cards"][-1]["id"] == "Check"
+        elif name == "config.yaml":
+            assert recovered["config"]["card"]["width"] == 320
+        elif name == "status.md":
+            assert recovered["statusMarkdown"] == "New notes"
+        else:
+            assert recovered["layout"] == {"API": [2, 3]}
+
+
 def test_watcher_catches_up_after_error(
     client: httpx.Client, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

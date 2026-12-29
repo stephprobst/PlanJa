@@ -12,6 +12,7 @@ export function useProject(standalone?: Plan) {
   const [positions, setPositions] = useState<Layout>(standalone?.layout ?? {})
   const [connection, setConnection] = useState('')
   const [failure, setFailure] = useState('')
+  const [undo, setUndo] = useState<Layout>()
   const revision = useRef('')
   const generated = useRef<Layout>({})
   const pending = useRef(Promise.resolve())
@@ -53,27 +54,34 @@ export function useProject(standalone?: Plan) {
     }
   }, [standalone, paused])
 
-  const save = useCallback((changes: Layout, reset = false) => {
+  const save = useCallback((changes: Layout, reset = false, previous?: Layout) => {
     finishDrag.current?.(false)
+    setUndo(undefined)
     // Finish earlier drops before using the revision they returned.
-    pending.current = pending.current.then(async () => {
+    const write = pending.current.then(async () => {
       if (blocked.current) return
       try {
-        const positions = reset ? changes : { ...generated.current, ...changes }
         const response = await api('layout', {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ positions, revision: revision.current, reset }),
+          body: JSON.stringify({
+            positions: changes,
+            generated: reset ? undefined : generated.current,
+            revision: revision.current,
+            reset,
+          }),
         })
         const result = await response.json()
         if (!response.ok) throw new Error(result.detail || 'Check layout.yaml.')
         revision.current = result.revision
         generated.current = {}
+        if (pending.current === write) setUndo(previous)
       } catch (error) {
         blocked.current = true
         setFailure('Layout not saved. ' + (error instanceof Error ? error.message : 'Check the server.'))
       }
     })
+    pending.current = write
   }, [])
 
   useEffect(() => {
@@ -95,6 +103,11 @@ export function useProject(standalone?: Plan) {
           // deleted layout takes precedence over these temporary positions.
           const previous = revision.current === data.revision ? generated.current : {}
           const layout = place({ ...data, config: data.config, layout: { ...previous, ...data.layout } })
+          if (revision.current !== data.revision) setUndo(undefined)
+          else setUndo((saved) =>
+            saved && Object.keys(saved).length === data.cards.length &&
+            data.cards.every(({ id }) => Object.hasOwn(saved, id)) ? saved : undefined,
+          )
           setPositions(layout)
           generated.current = Object.fromEntries(
             Object.entries(layout).filter(([id]) => !Object.hasOwn(data.layout, id)),
@@ -134,5 +147,5 @@ export function useProject(standalone?: Plan) {
     }
   }, [standalone, paused])
 
-  return { timeline, snapshot, positions, setPositions, connection, failure, beginDrag, save }
+  return { timeline, snapshot, positions, setPositions, connection, failure, beginDrag, save, undo }
 }
