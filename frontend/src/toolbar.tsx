@@ -24,8 +24,10 @@ export function Toolbar({ plan, settings, change, visible, visit, download, busy
   const { theme, filters, hide } = settings
   const ThemeIcon = themes[theme]
   const count = Object.values(filters).flat().length
-  const results = menu === 'search' ? plan.cards.filter(c =>
-    searchText(c, plan.config).includes(query.trim().toLowerCase())) : []
+  const results =
+    menu === 'search'
+      ? plan.cards.filter((c) => searchText(c, plan.config).includes(query.trim().toLowerCase()))
+      : []
   const active = Math.min(results.length - 1, index)
 
   useEffect(() => {
@@ -60,7 +62,7 @@ export function Toolbar({ plan, settings, change, visible, visit, download, busy
   function toggle(key: string, value: string) {
     const next = { ...filters }
     const group = next[key] ?? []
-    next[key] = group.includes(value) ? group.filter(v => v !== value) : [...group, value]
+    next[key] = group.includes(value) ? group.filter((v) => v !== value) : [...group, value]
     if (!next[key].length) delete next[key]
     change({ filters: next })
   }
@@ -74,75 +76,161 @@ export function Toolbar({ plan, settings, change, visible, visit, download, busy
   }
 
   function option(label: string, name: string, icon: ReactNode) {
-    return <button aria-expanded={menu === name} title={label}
-      onClick={() => setMenu(menu === name ? '' : name)}>{icon}</button>
+    return (
+      <button aria-expanded={menu === name} title={label} onClick={() => setMenu(menu === name ? '' : name)}>
+        {icon}
+      </button>
+    )
   }
 
-  return <header ref={header}>
-    <div className="brand flex items-center gap-2">
-      <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden>
-        <rect width="32" height="32" rx="9" fill="#345BE8" />
-        <path stroke="white" strokeWidth="2" d="M8 16h4c5 0 2-8 8-8h3m-11 8c5 0 2 8 8 8h3" />
-        <g fill="white"><rect x="5" y="12.5" width="7" height="7" rx="2" />
-        <rect x="20" y="5" width="6" height="6" rx="1.5" /><rect x="20" y="21" width="6" height="6" rx="1.5" /></g>
-      </svg>PlanJa
-    </div>
-    <div className="project flex items-center gap-2"><Folder /><span className="truncate" title={plan.name}>{plan.name}</span></div>
-    <div className="search relative flex items-center gap-2">
-      <Search />
-      <input ref={search} placeholder="Search deliverables" aria-label="Search deliverables" value={query}
-        onFocus={() => setMenu('search')} onClick={() => setMenu('search')}
-        onChange={e => { setMenu('search'); setQuery(e.target.value); setIndex(0) }}
-        onKeyDown={e => {
-          if (e.key === 'Enter' && results[active]) pick(results[active].id)
-          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-            e.preventDefault()
-            setIndex(Math.max(0, Math.min(results.length - 1, active + (e.key === 'ArrowDown' ? 1 : -1))))
-          }
-        }} />
-      {query ? <button title="Clear search" onClick={() => { setQuery(''); search.current?.focus() }}><X /></button> : <kbd>Ctrl K</kbd>}
-      {menu === 'search' && <div className="popover results" role="listbox">
-        {!results.length && <p>No matching deliverables</p>}
-        {results.map((card, i) => <button key={card.id} role="option" aria-selected={i === active}
-          onClick={() => pick(card.id)}>
-          <span className="truncate"><b>{card.id}</b> {card.title}
-            {!visible.has(card.id) && <small className="block">Clear filters and open</small>}
-          </span>
-          <Status card={card} config={plan.config} />
-        </button>)}
-      </div>}
-    </div>
-    <div className="relative filter">
-      {option('Filters', 'filters', <><ListFilter /><span className="caption">Filters</span>{count > 0 && <b>{count}</b>}</>)}
-      {menu === 'filters' && <div className="popover filters">
-        <div className="flex items-center justify-between"><strong>Filters</strong>
-          <button onClick={() => change({ filters: {} })}>Clear all</button>
-        </div>
-        <div className="segments flex">
-          {['Dim others', 'Hide others'].map((label, i) =>
-            <button key={label} aria-pressed={hide === !!i} onClick={() => change({ hide: !!i })}>{label}</button>)}
-        </div>
-        {filterGroups(plan).map(({ key, title, options }) => <fieldset key={key}>
-          <legend>{title}</legend>
-          {options.map(({ value, label }) => <label key={value}>
-            <input type="checkbox" checked={filters[key]?.includes(value) ?? false} onChange={() => toggle(key, value)} />
-            {label}
-          </label>)}
-        </fieldset>)}
-      </div>}
-    </div>
-    <div className="relative theme">
-      {option('Theme', 'theme', <ThemeIcon />)}
-      {menu === 'theme' && <div className="popover">
-        {(Object.keys(themes) as (keyof typeof themes)[]).map(t => {
-          const Icon = themes[t]
-          return <button key={t} className="capitalize" onClick={() => { change({ theme: t }); setMenu('') }}>
-            <Icon />{t}{t === theme && <Check className="ml-auto" />}
+  return (
+    <header ref={header}>
+      <div className="brand flex items-center gap-2">
+        <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden>
+          <rect width="32" height="32" rx="9" fill="#345BE8" />
+          <path stroke="white" strokeWidth="2" d="M8 16h4c5 0 2-8 8-8h3m-11 8c5 0 2 8 8 8h3" />
+          <g fill="white">
+            <rect x="5" y="12.5" width="7" height="7" rx="2" />
+            <rect x="20" y="5" width="6" height="6" rx="1.5" />
+            <rect x="20" y="21" width="6" height="6" rx="1.5" />
+          </g>
+        </svg>
+        PlanJa
+      </div>
+      <div className="project flex items-center gap-2">
+        <Folder />
+        <span className="truncate" title={plan.name}>
+          {plan.name}
+        </span>
+      </div>
+      <div className="search relative flex items-center gap-2">
+        <Search />
+        <input
+          ref={search}
+          placeholder="Search deliverables"
+          aria-label="Search deliverables"
+          value={query}
+          onFocus={() => setMenu('search')}
+          onClick={() => setMenu('search')}
+          onChange={(e) => {
+            setMenu('search')
+            setQuery(e.target.value)
+            setIndex(0)
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && results[active]) pick(results[active].id)
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+              e.preventDefault()
+              setIndex(Math.max(0, Math.min(results.length - 1, active + (e.key === 'ArrowDown' ? 1 : -1))))
+            }
+          }}
+        />
+        {query ? (
+          <button
+            title="Clear search"
+            onClick={() => {
+              setQuery('')
+              setIndex(0)
+              search.current?.focus()
+            }}
+          >
+            <X />
           </button>
-        })}
-      </div>}
-    </div>
-    <button className="primary" disabled={!visible.size || busy} title="Export the map as a PNG"
-      onClick={() => { setMenu(''); download() }}><Download /><span className="caption">{busy ? 'Exporting…' : 'Export PNG'}</span></button>
-  </header>
+        ) : (
+          <kbd>Ctrl K</kbd>
+        )}
+        {menu === 'search' && (
+          <div className="popover results" role="listbox">
+            {!results.length && <p>No matching deliverables</p>}
+            {results.map((card, i) => (
+              <button key={card.id} role="option" aria-selected={i === active} onClick={() => pick(card.id)}>
+                <span className="truncate">
+                  <b>{card.id}</b> {card.title}
+                  {!visible.has(card.id) && <small className="block">Clear filters and open</small>}
+                </span>
+                <Status card={card} config={plan.config} />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="relative filter">
+        {option(
+          'Filters',
+          'filters',
+          <>
+            <ListFilter />
+            <span className="caption">Filters</span>
+            {count > 0 && <b>{count}</b>}
+          </>,
+        )}
+        {menu === 'filters' && (
+          <div className="popover filters">
+            <div className="flex items-center justify-between">
+              <strong>Filters</strong>
+              <button onClick={() => change({ filters: {} })}>Clear all</button>
+            </div>
+            <div className="segments flex">
+              {['Dim others', 'Hide others'].map((label, i) => (
+                <button key={label} aria-pressed={hide === !!i} onClick={() => change({ hide: !!i })}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            {filterGroups(plan).map(({ key, title, options }) => (
+              <fieldset key={key}>
+                <legend>{title}</legend>
+                {options.map(({ value, label }) => (
+                  <label key={value}>
+                    <input
+                      type="checkbox"
+                      checked={filters[key]?.includes(value) ?? false}
+                      onChange={() => toggle(key, value)}
+                    />
+                    {label}
+                  </label>
+                ))}
+              </fieldset>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="relative theme">
+        {option('Theme', 'theme', <ThemeIcon />)}
+        {menu === 'theme' && (
+          <div className="popover">
+            {(Object.keys(themes) as (keyof typeof themes)[]).map((t) => {
+              const Icon = themes[t]
+              return (
+                <button
+                  key={t}
+                  className="capitalize"
+                  onClick={() => {
+                    change({ theme: t })
+                    setMenu('')
+                  }}
+                >
+                  <Icon />
+                  {t}
+                  {t === theme && <Check className="ml-auto" />}
+                </button>
+              )
+            })}
+          </div>
+        )}
+      </div>
+      <button
+        className="primary"
+        disabled={!visible.size || busy}
+        title="Export the map as a PNG"
+        onClick={() => {
+          setMenu('')
+          download()
+        }}
+      >
+        <Download />
+        <span className="caption">{busy ? 'Exporting…' : 'Export PNG'}</span>
+      </button>
+    </header>
+  )
 }

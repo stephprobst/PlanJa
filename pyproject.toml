@@ -36,3 +36,6 @@ artifacts = ["src/planja/static/**"]
 [tool.hatch.build.targets.sdist]
 artifacts = ["src/planja/static/**"]
 exclude = ["/frontend/node_modules"]
+
+[project.urls]
+Source = "https://github.com/stephprobst/PlanJa"
