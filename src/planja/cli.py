@@ -12,7 +12,7 @@ import typer
 import uvicorn
 
 from .layout import read_layout
-from .model import Invalid, initialize, load_plan, refresh_schemas
+from .model import Invalid, initialize, load_plan, read_status, refresh_schemas
 from .server import HOST, PORT, STATIC, create_app
 
 app = typer.Typer(
@@ -65,10 +65,11 @@ def init(
 
 @app.command()
 def validate(directory: Directory = Path(".")) -> None:
-    """Check the project, settings and layout without changing files."""
+    """Check the plan, settings, layout and project notes without changing files."""
     with _explain_errors():
         _report(load_plan(directory)["diagnostics"])
         read_layout(directory / "layout.yaml")
+        read_status(directory)
         typer.echo("No errors found.")
 
 

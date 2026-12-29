@@ -1,9 +1,12 @@
-import { memo, useEffect, useRef, useState, type CSSProperties } from 'react'
+import {
+  memo, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode,
+} from 'react'
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react'
 import { ArrowDownLeft, ArrowUpRight, X } from 'lucide-react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import type { Card, Config, Label, Plan } from './plan'
+import './drawers.css'
 
 export type MapNode = Node<{ card: Card; config: Config }, 'card'>
 
@@ -95,78 +98,155 @@ export const MapCard = memo(function MapCard({ data }: NodeProps<MapNode>) {
 
 const minWidth = 280
 const defaultWidth = 380
+const defaultStatusWidth = 320
+const mapSpace = 300
+const paired = matchMedia(`(min-width: ${minWidth * 2 + mapSpace}px)`)
 
-export function drawerWidth(width = defaultWidth) {
-  const maxWidth = Math.min(innerWidth * 0.95, Math.max(defaultWidth, innerWidth * 0.72))
+function watchPairing(change: () => void) {
+  paired.addEventListener('change', change)
+  return () => paired.removeEventListener('change', change)
+}
+
+export function useStatusVisible(enabled: boolean, both: boolean) {
+  const canPair = useSyncExternalStore(watchPairing, () => paired.matches)
+  return enabled && (!both || canPair)
+}
+
+export function drawerWidth(width = defaultWidth, both = false) {
+  // Leave room for the map controls between two open drawers.
+  const maxWidth =
+    both && paired.matches
+      ? (innerWidth - mapSpace) / 2
+      : Math.min(innerWidth * 0.95, Math.max(defaultWidth, innerWidth * 0.72))
   return Math.round(Math.min(maxWidth, Math.max(minWidth, width)))
 }
 
-type DrawerProps = {
-  width?: number
-  resize: (width: number) => void
-  plan: Plan
-  card: Card
-  close: () => void
-  visit: (id: string) => void
+export function statusWidth(width = defaultStatusWidth, both = false) {
+  if (both && !paired.matches) return 0
+  const size = drawerWidth(width, both)
+  return innerWidth >= minWidth + mapSpace ? Math.min(size, innerWidth - mapSpace) : size
 }
 
-export function Drawer({ plan, card, close, visit, width, resize }: DrawerProps) {
-  const [size, setSize] = useState(() => drawerWidth(width))
-  const offset = useRef(0)
+type PanelProps = {
+  width?: number
+  both?: boolean
+  resize: (width: number) => void
+}
 
-  useEffect(() => {
-    const fit = () => setSize(drawerWidth(width))
+function Panel({
+  width, both = false, resize, left = false, children,
+}: PanelProps & { left?: boolean; children: ReactNode }) {
+  const constrain = left ? statusWidth : drawerWidth
+  const [size, setSize] = useState(() => constrain(width, both))
+  const offset = useRef(0)
+  const direction = left ? 1 : -1
+
+  useLayoutEffect(() => {
+    const fit = () => setSize(constrain(width, both))
+    fit()
     window.addEventListener('resize', fit)
     return () => window.removeEventListener('resize', fit)
-  }, [width])
+  }, [width, both, constrain])
 
-  function commit(value: number) {
-    const next = drawerWidth(value)
+  function commit(value?: number) {
+    const next = constrain(value, both)
     setSize(next)
-    resize(next)
+    if (next) resize(next)
   }
 
+  if (!size) return null
   return (
-    <aside className="drawer" aria-label="Deliverable details" style={{ width: size }}>
+    <aside
+      className={left ? 'drawer status-drawer' : 'drawer'}
+      id={left ? 'project-status' : 'details'}
+      aria-label={left ? 'Project status' : 'Deliverable details'}
+      style={{ width: size }}
+    >
       <div
         className="drawer-grip"
         role="separator"
         tabIndex={0}
-        aria-label="Resize details"
+        aria-label={left ? 'Resize project status' : 'Resize details'}
         aria-orientation="vertical"
-        aria-valuemin={drawerWidth(minWidth)}
-        aria-valuemax={drawerWidth(Infinity)}
+        aria-valuemin={constrain(minWidth, both)}
+        aria-valuemax={constrain(Infinity, both)}
         aria-valuenow={size}
         aria-valuetext={size + ' pixels'}
         title="Drag to resize. Double-click to reset."
         onPointerDown={(e) => {
           if (e.button !== 0 || !e.isPrimary) return
-          offset.current = e.clientX + size
+          offset.current = size - direction * e.clientX
           e.currentTarget.setPointerCapture(e.pointerId)
         }}
         onPointerMove={(e) => {
-          if (e.currentTarget.hasPointerCapture(e.pointerId)) setSize(drawerWidth(offset.current - e.clientX))
+          if (e.currentTarget.hasPointerCapture(e.pointerId))
+            setSize(constrain(offset.current + direction * e.clientX, both))
         }}
         onLostPointerCapture={() => commit(size)}
-        onDoubleClick={() => commit(defaultWidth)}
+        onDoubleClick={() => commit()}
         onKeyDown={(e) => {
-          if (e.key === 'ArrowLeft') commit(size + 20)
-          else if (e.key === 'ArrowRight') commit(size - 20)
+          if (e.key === 'ArrowLeft') commit(size - direction * 20)
+          else if (e.key === 'ArrowRight') commit(size + direction * 20)
           else if (e.key === 'Home') commit(minWidth)
           else if (e.key === 'End') commit(Infinity)
           else return
           e.preventDefault()
         }}
       />
-      <DrawerContent {...{ plan, card, close, visit }} />
+      <div className="drawer-scroll">{children}</div>
     </aside>
   )
 }
 
-// Keep Markdown rendering out of the resize loop.
-const DrawerContent = memo(function DrawerContent({
-  plan, card, close, visit,
-}: Omit<DrawerProps, 'width' | 'resize'>) {
+const Notes = memo(function Notes({ markdown }: { markdown: string }) {
+  return (
+    <div className="notes">
+      <Markdown
+        skipHtml
+        remarkPlugins={[remarkGfm]}
+        disallowedElements={['img']}
+        urlTransform={(url) => (/^https?:\/\//i.test(url) ? url : '')}
+        components={{
+          a: ({ href, children }) =>
+            href ? (
+              <a href={href} target="_blank" rel="noopener noreferrer">
+                {children}
+              </a>
+            ) : (
+              <>{children}</>
+            ),
+        }}
+      >
+        {markdown}
+      </Markdown>
+    </div>
+  )
+})
+
+export function StatusDrawer({
+  markdown, close, ...panel
+}: PanelProps & { markdown: string; close: () => void }) {
+  return (
+    <Panel {...panel} left>
+      <div className="status-heading flex items-center justify-between gap-3">
+        <h2>Project status</h2>
+        <button title="Close project status" onClick={close}>
+          <X />
+        </button>
+      </div>
+      <Notes markdown={markdown} />
+    </Panel>
+  )
+}
+
+type DrawerProps = PanelProps & {
+  plan: Plan
+  card: Card
+  close: () => void
+  visit: (id: string) => void
+}
+
+export function Drawer({ plan, card, close, visit, ...panel }: DrawerProps) {
   const data = { card, config: plan.config }
   const before = plan.edges.filter((e) => e.target === card.id).map((e) => e.source)
   const after = plan.edges.filter((e) => e.source === card.id).map((e) => e.target)
@@ -185,7 +265,7 @@ const DrawerContent = memo(function DrawerContent({
     )
   }
   return (
-    <div className="drawer-scroll">
+    <Panel {...panel}>
       <div className="flex items-center gap-3">
         <strong className="identifier">{card.id}</strong>
         <Status {...data} />
@@ -195,29 +275,10 @@ const DrawerContent = memo(function DrawerContent({
       </div>
       <h2>{card.title}</h2>
       <Badges {...data} />
-      <div className="notes">
-        <Markdown
-          skipHtml
-          remarkPlugins={[remarkGfm]}
-          disallowedElements={['img']}
-          urlTransform={(url) => (/^https?:\/\//i.test(url) ? url : '')}
-          components={{
-            a: ({ href, children }) =>
-              href ? (
-                <a href={href} target="_blank" rel="noopener noreferrer">
-                  {children}
-                </a>
-              ) : (
-                <>{children}</>
-              ),
-          }}
-        >
-          {card.description}
-        </Markdown>
-      </div>
+      <Notes markdown={card.description} />
       <Fields {...data} view="drawer" />
       {links('Depends on', before)}
       {links('Needed by', after)}
-    </div>
+    </Panel>
   )
-})
+}

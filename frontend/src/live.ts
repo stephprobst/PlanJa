@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useHistory } from './history'
 import { place, type Layout, type Plan } from './plan'
 
 type Snapshot = Omit<Plan, 'config'> & { config: Plan['config'] | null }
 
 export function useProject(standalone?: Plan) {
   const [snapshot, setSnapshot] = useState<Snapshot | undefined>(standalone)
+  const timeline = useHistory(standalone ? undefined : snapshot?.project)
+  const paused = !!timeline.current
   const [positions, setPositions] = useState<Layout>(standalone?.layout ?? {})
   const [connection, setConnection] = useState('')
   const [failure, setFailure] = useState('')
@@ -45,7 +48,7 @@ export function useProject(standalone?: Plan) {
   }, [])
 
   useEffect(() => {
-    if (standalone) return
+    if (standalone || paused) return
     const refresh = async () => {
       const current = ++request.current
       const writes = pending.current
@@ -90,7 +93,7 @@ export function useProject(standalone?: Plan) {
       clearTimeout(retry)
       events.close()
     }
-  }, [save, standalone])
+  }, [save, standalone, paused])
 
-  return { snapshot, positions, setPositions, connection, failure, beginDrag, save }
+  return { timeline, snapshot, positions, setPositions, connection, failure, beginDrag, save }
 }

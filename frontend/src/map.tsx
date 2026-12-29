@@ -39,7 +39,7 @@ type Props = {
   selected?: string
   select: (id?: string) => void
   visit: (id: string) => void
-  readOnly: boolean
+  readOnly: false | 'copy' | 'commit'
   beginDrag: () => void
   drag: (id: string, x: number, y: number, done: boolean) => void
   reset: () => void
@@ -169,6 +169,8 @@ export function MapView({
             <>
               No deliverables match.<button onClick={() => change({ filters: {} })}>Clear filters</button>
             </>
+          ) : readOnly ? (
+            'This plan has no deliverables.'
           ) : (
             <>
               Add your first deliverable in <code>project.yaml</code> and save the file.
@@ -204,6 +206,9 @@ export function MapView({
           <span className="incoming">Prerequisite</span>
           <span className="outgoing">Dependent</span>
         </div>
+      )}
+      {readOnly === 'commit' && !selected && (
+        <div className="tools layout readonly"><Lock /> Read-only</div>
       )}
       {!readOnly && (
         <div className="tools layout">
