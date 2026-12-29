@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import RequestResponseEndpoint
 from watchfiles import awatch
 
+from .history import PLAN_FILES, WATCHED, History, Unavailable
 from .layout import (
     Conflict,
     LayoutChange,
@@ -22,13 +23,11 @@ from .layout import (
     read_layout,
     save_layout,
 )
-from .model import Invalid, load_plan, refresh_schemas
+from .model import Invalid, load_plan, read_status, refresh_schemas
 
 PORT = 8765
 HOST = "127.0.0.1"
 STATIC = Path(__file__).with_name("static")
-PLAN_FILES = {"config.yaml", "project.yaml"}
-WATCHED = PLAN_FILES | {"layout.yaml"}
 
 
 class Project:
@@ -44,6 +43,8 @@ class Project:
         self.revision = ""
         self.plan_issues: list[dict] = []
         self.layout_issues: list[dict] = []
+        self.status: str | None = None
+        self.status_issues: list[dict] = []
         self.lock = Lock()
 
     def _refresh_plan(self) -> None:
@@ -74,6 +75,14 @@ class Project:
             changed = bool(files & PLAN_FILES)
             if changed:
                 self._refresh_plan()
+            if "status.md" in files:
+                changed = True
+                try:
+                    self.status = read_status(self.directory)
+                    self.status_issues = []
+                except Invalid as exc:
+                    self.status = None
+                    self.status_issues = exc.diagnostics
             if "layout.yaml" in files:
                 try:
                     positions, revision = read_layout(self.path)
@@ -96,7 +105,10 @@ class Project:
                 "layout": canonical(self.positions, self.ids),
                 "revision": self.revision,
                 "layoutValid": not self.layout_issues,
-                "diagnostics": self.plan_issues + self.layout_issues,
+                "statusMarkdown": self.status,
+                "diagnostics": self.plan_issues
+                + self.layout_issues
+                + self.status_issues,
             }
 
     def save(self, change: LayoutChange) -> str:
@@ -111,6 +123,7 @@ def create_app(
     directory: Path, port: int = PORT, closing: Callable[[], bool] = lambda: False
 ) -> FastAPI:
     project = Project(directory)
+    history = History(project.directory)
     updated = asyncio.Event()
     suffix = "" if port == 80 else f":{port}"
     hosts = {HOST + suffix, "localhost" + suffix}
@@ -174,6 +187,23 @@ def create_app(
     @app.get("/api/snapshot")
     def snapshot() -> JSONResponse:
         return JSONResponse(project.snapshot())
+
+    @app.get("/api/history")
+    def commits() -> list[dict[str, str]]:
+        return history.commits()
+
+    @app.get("/api/history/{sha}")
+    def historical_snapshot(sha: str) -> JSONResponse:
+        try:
+            plan = history.snapshot(sha)
+        except Unavailable as exc:
+            raise HTTPException(404, str(exc)) from exc
+        except Invalid as exc:
+            issue = exc.diagnostics[0]
+            detail = f"Cannot open this version. {issue['file']} {issue['message']}"
+            raise HTTPException(422, detail) from exc
+        plan.update(project=project.key, name=project.directory.name or "PlanJa")
+        return JSONResponse(plan)
 
     @app.put("/api/layout")
     def save(change: LayoutChange) -> dict[str, str]:

@@ -50,8 +50,12 @@ def _revision(path: Path, data: bytes | None) -> str:
 
 def read_layout(path: Path) -> tuple[Positions, str]:
     data = _read_bytes(path)
+    return parse_layout(path, data), _revision(path, data)
+
+
+def parse_layout(path: Path, data: bytes | None) -> Positions:
     if data is None:
-        return {}, _revision(path, None)
+        return {}
 
     document = parse_document(path, data)
     raw = document.data
@@ -83,7 +87,7 @@ def read_layout(path: Path) -> tuple[Positions, str]:
                 [document.issue("Use two finite numbers, for example [0, 100].", key)]
             )
         positions[key] = (value[0], value[1])
-    return positions, _revision(path, data)
+    return positions
 
 
 def canonical(positions: Positions, ids: dict[str, str]) -> Positions:
