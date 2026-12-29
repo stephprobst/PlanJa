@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  Check, ChevronDown, Download, FileCode, Folder, Image, ListFilter, Lock, Monitor, Moon, Search, Sun, X,
+  Check, ChevronDown, Download, FileCode, Folder, Image, ListFilter, Lock, Monitor, Moon, PanelLeft, Search, Sun, X,
 } from 'lucide-react'
 import { filterGroups, searchText, type Plan, type Settings } from './plan'
 import { Status } from './cards'
+import { HistoryPicker, type Timeline } from './history'
 import type { ExportFormat } from './export'
 
 type Props = {
@@ -12,14 +13,21 @@ type Props = {
   change: (patch: Partial<Settings>) => void
   visible: Set<string>
   visit: (id: string) => void
-  download?: (format: ExportFormat) => void
+  download?: (format: ExportFormat, includeStatus: boolean) => void
+  timeline: Timeline
+  toggleStatus: () => void
+  statusOpen: boolean
+  unavailable: boolean
   busy: boolean
 }
 
 const themes = { system: Monitor, light: Sun, dark: Moon }
 
-export function Toolbar({ plan, settings, change, visible, visit, download, busy }: Props) {
+export function Toolbar({
+  plan, settings, change, visible, visit, download, busy, timeline, toggleStatus, statusOpen, unavailable,
+}: Props) {
   const [menu, setMenu] = useState('')
+  const [includeStatus, setIncludeStatus] = useState(false)
   const [query, setQuery] = useState('')
   const [index, setIndex] = useState(0)
   const search = useRef<HTMLInputElement>(null)
@@ -36,7 +44,7 @@ export function Toolbar({ plan, settings, change, visible, visit, download, busy
 
   useEffect(() => {
     function keyboard(e: KeyboardEvent) {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      if (!unavailable && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         search.current?.focus()
         search.current?.select()
@@ -45,6 +53,7 @@ export function Toolbar({ plan, settings, change, visible, visit, download, busy
       if (e.key === 'Escape' && menu) {
         e.stopImmediatePropagation()
         setMenu('')
+        if (menu === 'history') header.current?.querySelector<HTMLButtonElement>('.revision')?.focus()
         if (menu === 'export') exportButton.current?.focus()
         search.current?.blur()
       }
@@ -58,7 +67,7 @@ export function Toolbar({ plan, settings, change, visible, visit, download, busy
       window.removeEventListener('keydown', keyboard, true)
       window.removeEventListener('pointerdown', outside)
     }
-  }, [menu])
+  }, [menu, unavailable])
 
   useEffect(() => {
     header.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' })
@@ -82,12 +91,17 @@ export function Toolbar({ plan, settings, change, visible, visit, download, busy
 
   function choose(format: ExportFormat) {
     setMenu('')
-    download?.(format)
+    download?.(format, includeStatus)
   }
 
   function option(label: string, name: string, icon: ReactNode) {
     return (
-      <button aria-expanded={menu === name} title={label} onClick={() => setMenu(menu === name ? '' : name)}>
+      <button
+        disabled={unavailable}
+        aria-expanded={menu === name}
+        title={label}
+        onClick={() => setMenu(menu === name ? '' : name)}
+      >
         {icon}
       </button>
     )
@@ -113,10 +127,32 @@ export function Toolbar({ plan, settings, change, visible, visit, download, busy
           {plan.name}
         </span>
       </div>
+      {(download || plan.statusMarkdown) && (
+        <button
+          title="Project status"
+          aria-pressed={statusOpen}
+          aria-controls={statusOpen ? 'project-status' : undefined}
+          disabled={unavailable}
+          onClick={() => {
+            setMenu('')
+            toggleStatus()
+          }}
+        >
+          <PanelLeft />
+          <span className="caption">Status</span>
+        </button>
+      )}
+      <HistoryPicker
+        timeline={timeline}
+        open={menu === 'history'}
+        toggle={(show) => setMenu(show ? 'history' : '')}
+        disabled={busy}
+      />
       <div className="search relative flex items-center gap-2">
         <Search />
         <input
           ref={search}
+          disabled={unavailable}
           placeholder="Search deliverables"
           aria-label="Search deliverables"
           value={query}
@@ -149,7 +185,7 @@ export function Toolbar({ plan, settings, change, visible, visit, download, busy
         ) : (
           <kbd>Ctrl K</kbd>
         )}
-        {menu === 'search' && (
+        {!unavailable && menu === 'search' && (
           <div className="popover results" role="listbox">
             {!results.length && <p>No matching deliverables</p>}
             {results.map((card, i) => (
@@ -233,16 +269,19 @@ export function Toolbar({ plan, settings, change, visible, visit, download, busy
         <div
           className="relative"
           onBlur={(e) => {
-            if (menu === 'export' && !e.currentTarget.contains(e.relatedTarget)) setMenu('')
+            if (menu === 'export' && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setMenu('')
           }}
         >
           <button
             ref={exportButton}
             className="primary"
-            disabled={!visible.size || busy}
+            disabled={!visible.size || busy || unavailable}
             aria-expanded={menu === 'export'}
             title="Export map"
-            onClick={() => setMenu(menu === 'export' ? '' : 'export')}
+            onClick={() => {
+              setIncludeStatus(false)
+              setMenu(menu === 'export' ? '' : 'export')
+            }}
           >
             <Download />
             <span className="caption">{busy ? 'Exporting…' : 'Export…'}</span>
@@ -256,8 +295,18 @@ export function Toolbar({ plan, settings, change, visible, visit, download, busy
               </button>
               <button onClick={() => choose('html')} aria-label="Standalone HTML">
                 <FileCode />
-                <span>Standalone HTML<small>Interactive map with notes and links</small></span>
+                <span>Standalone HTML<small>Interactive map with card details</small></span>
               </button>
+              {plan.statusMarkdown?.trim() && (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={includeStatus}
+                    onChange={(e) => setIncludeStatus(e.target.checked)}
+                  />
+                  Include project status in HTML
+                </label>
+              )}
             </div>
           )}
         </div>

@@ -264,13 +264,33 @@ def _build(config: Config, doc: Document) -> dict[str, Any]:
     }
 
 
-def load_plan(directory: Path) -> dict[str, Any]:
-    config = directory / "config.yaml"
-    project = directory / "project.yaml"
+def parse_plan(config: bytes, project: bytes) -> dict[str, Any]:
     return _build(
-        _settings(parse_document(config, _read(config))),
-        parse_document(project, _read(project)),
+        _settings(parse_document(Path("config.yaml"), config)),
+        parse_document(Path("project.yaml"), project),
     )
+
+
+def load_plan(directory: Path) -> dict[str, Any]:
+    return parse_plan(
+        _read(directory / "config.yaml"), _read(directory / "project.yaml")
+    )
+
+
+def parse_status(data: bytes | None) -> str | None:
+    try:
+        return data.decode("utf-8-sig") if data is not None else None
+    except UnicodeDecodeError as error:
+        raise Invalid(
+            [problem(Path("status.md"), "Save the file as UTF-8.")]
+        ) from error
+
+
+def read_status(directory: Path) -> str | None:
+    path = directory / "status.md"
+    if not path.exists() and not path.is_symlink():
+        return None
+    return parse_status(_read(path))
 
 
 def _schemas(plan: dict[str, Any]) -> dict[str, bytes]:
@@ -289,10 +309,7 @@ def initialize(directory: Path, empty: bool = False) -> None:
     project = (EXAMPLES / "project.yaml").read_bytes()
     if empty:
         project = project.splitlines()[0] + b"\n{}\n"
-    plan = _build(
-        _settings(parse_document(directory / "config.yaml", config)),
-        parse_document(directory / "project.yaml", project),
-    )
+    plan = parse_plan(config, project)
     files = {"config.yaml": config, "project.yaml": project, **_schemas(plan)}
     conflicts = [
         problem(path, "This file already exists. Choose another directory.")

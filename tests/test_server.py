@@ -1,7 +1,10 @@
+import shutil
 import socket
+import subprocess
 import time
 from collections.abc import Generator
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from pathlib import Path
 from threading import Thread
 
@@ -9,6 +12,7 @@ import httpx
 import pytest
 import uvicorn
 
+from planja.history import History
 from planja.model import initialize
 from planja.server import HOST, WATCHED, Project, create_app
 
@@ -151,3 +155,162 @@ def test_failed_replace_reports_error_and_keeps_layout(
     assert "Could not save" in response.json()["detail"]
     assert client.get("/api/snapshot").json()["revision"] == revision
     assert path.read_bytes() == before
+
+
+def test_status_updates(client: httpx.Client, tmp_path: Path) -> None:
+    path = tmp_path / "status.md"
+    with client.stream("GET", "/api/events") as stream:
+        events = (line for line in stream.iter_lines() if line.startswith("data:"))
+        original = client.get("/api/snapshot").json()
+        assert original["statusMarkdown"] is None
+        for data, expected in [
+            (b"# Meeting", "# Meeting"),
+            (b"\xff", None),
+            ("# Résumé".encode("utf-8-sig"), "# Résumé"),
+            (None, None),
+        ]:
+            if data is None:
+                path.unlink()
+            else:
+                path.write_bytes(data)
+            assert next(events)
+            current = client.get("/api/snapshot").json()
+            assert current["statusMarkdown"] == expected
+            assert current["cards"] == original["cards"]
+            assert current["revision"] == original["revision"]
+            if data == b"\xff":
+                assert current["diagnostics"][0]["file"] == "status.md"
+            else:
+                assert not current["diagnostics"]
+
+
+def test_history_is_optional(
+    client: httpx.Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert client.get("/api/history").json() == []
+    monkeypatch.setenv("PATH", "")
+    assert client.get("/api/history").json() == []
+    assert client.get("/api/snapshot").json()["cards"]
+
+
+def git(path: Path, *args: str) -> str:
+    if not shutil.which("git"):
+        pytest.skip("This test needs Git.")
+    return subprocess.check_output(
+        [
+            "git",
+            "-C",
+            str(path),
+            "-c",
+            "user.name=Tests",
+            "-c",
+            "user.email=test@example.com",
+            "-c",
+            "commit.gpgSign=false",
+            "-c",
+            "core.autocrlf=false",
+            *args,
+        ],
+        text=True,
+    ).strip()
+
+
+def commit(path: Path, message: str) -> str:
+    git(path, "add", ".")
+    git(path, "commit", "-qm", message)
+    return git(path, "rev-parse", "HEAD")
+
+
+def test_history_is_read_only(client: httpx.Client, tmp_path: Path) -> None:
+    git(tmp_path, "init", "-q")
+    assert client.get("/api/history").json() == []
+    initial = commit(tmp_path, "First plan")
+    (tmp_path / "README.md").write_text("Notes")
+    unrelated = commit(tmp_path, "Unrelated")
+    (tmp_path / "status.md").write_text("Meeting one")
+    notes = commit(tmp_path, "Meeting #1 — approved")
+    (tmp_path / "layout.yaml").write_text("api: [20, 40]")
+    layout = commit(tmp_path, "Arrange")
+    (tmp_path / "project.yaml").write_text("{}")
+    (tmp_path / "status.md").write_text("Unsaved")
+
+    def live_files() -> dict:
+        return {p.name: p.read_bytes() for p in tmp_path.iterdir() if p.is_file()}
+
+    # Wait for the live watcher to finish updating the current editor schema.
+    deadline = time.monotonic() + 5
+    while client.get("/api/snapshot").json()["cards"]:
+        assert time.monotonic() < deadline
+        time.sleep(0.01)
+
+    live = client.get("/api/snapshot").json()
+    before = live_files()
+    history = client.get("/api/history").json()
+    assert [entry["hash"] for entry in history] == [layout, notes, initial]
+    assert history[1]["subject"] == "Meeting #1 — approved"
+    assert datetime.fromisoformat(history[1]["date"]).tzinfo
+    for invalid in [unrelated, "HEAD", "--help", initial[:8], "0" * 40]:
+        assert client.get("/api/history/" + invalid).status_code == 404
+
+    arranged = client.get("/api/history/" + layout).json()
+    assert arranged["layout"] == {"API": [20, 40]}
+    assert arranged["statusMarkdown"] == "Meeting one"
+    assert arranged["project"] == live["project"]
+    assert arranged["revision"] != live["revision"]
+    assert len(arranged["cards"]) == 6
+    first = client.get("/api/history/" + initial).json()
+    assert first["layout"] == {}
+    assert first["statusMarkdown"] is None
+    assert client.get("/api/snapshot").json() == live
+    assert live_files() == before
+    assert git(tmp_path, "rev-parse", "HEAD") == layout
+
+
+def test_bad_versions(client: httpx.Client, tmp_path: Path) -> None:
+    git(tmp_path, "init", "-q")
+    path = tmp_path / "project.yaml"
+    path.unlink()
+    missing = commit(tmp_path, "No plan")
+    path.write_text("Test: [")
+    invalid = commit(tmp_path, "Incomplete YAML")
+    path.write_text("{}")
+    (tmp_path / "layout.yaml").write_text("Test: [")
+    (tmp_path / "status.md").write_bytes(b"\xff")
+    bad_optional = commit(tmp_path, "Bad optional files")
+
+    assert "project.yaml" in client.get("/api/history/" + missing).json()["detail"]
+    response = client.get("/api/history/" + invalid)
+    assert response.status_code == 422
+    assert "project.yaml" in response.json()["detail"]
+    plan = client.get("/api/history/" + bad_optional).json()
+    assert plan["config"] and not plan["layoutValid"]
+    assert {d["file"] for d in plan["diagnostics"]} == {"status.md", "layout.yaml"}
+
+
+def test_project_in_nested_folder(tmp_path: Path) -> None:
+    git(tmp_path, "init", "-q")
+    project = tmp_path / "Group one" / "map"
+    initialize(project)
+    (project / "status.md").write_text("Project")
+    initial = commit(tmp_path, "Project")
+    (tmp_path / "status.md").write_text("Another plan")
+    commit(tmp_path, "Unrelated")
+    history = History(project)
+    assert [c["hash"] for c in history.commits()] == [initial]
+    assert history.snapshot(initial)["statusMarkdown"] == "Project"
+
+
+def test_history_follows_merges_on_current_branch(tmp_path: Path) -> None:
+    git(tmp_path, "init", "-q")
+    initialize(tmp_path)
+    first = commit(tmp_path, "Start")
+    branch = git(tmp_path, "branch", "--show-current")
+    git(tmp_path, "checkout", "-qb", "planning-session")
+    (tmp_path / "status.md").write_text("Approved")
+    commit(tmp_path, "Agree on scope")
+    git(tmp_path, "checkout", "-q", branch)
+    git(tmp_path, "merge", "--no-ff", "-qm", "Record meeting", "planning-session")
+    merge = git(tmp_path, "rev-parse", "HEAD")
+    history = History(tmp_path)
+    assert [c["hash"] for c in history.commits()] == [merge, first]
+    assert history.snapshot(merge)["statusMarkdown"] == "Approved"

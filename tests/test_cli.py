@@ -37,6 +37,10 @@ def test_validation_distinguishes_warnings_from_errors(tmp_path: Path) -> None:
     )
     check = runner.invoke(app, ["validate", folder])
     assert check.exit_code == 0 and "Warning" in check.output
+    (tmp_path / "status.md").write_bytes(b"\xff")
+    check = runner.invoke(app, ["validate", folder])
+    assert check.exit_code == 1 and "status.md" in check.output
+    (tmp_path / "status.md").write_text("Meeting notes")
     (tmp_path / "layout.yaml").write_text("Test: [true, 20]")
     check = runner.invoke(app, ["validate", folder])
     assert check.exit_code == 1 and "layout.yaml" in check.output
