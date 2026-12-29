@@ -31,7 +31,7 @@ Use `planja --help` or `planja run --help` for help.
 | --- | --- |
 | `planja init demo` | Create the six examples, settings and two local editor schemas. Add `--empty` to start with an empty project. Existing target files stop the command before it writes anything. |
 | `planja run demo` | Start the server on this computer and open your browser. Use `--no-browser` to open the printed address yourself or `--port 8766` if the default port is busy. |
-| `planja validate demo` | Check the project, settings and any saved layout without changing files. Warnings are allowed. Errors return a nonzero exit code. |
+| `planja validate demo` | Check the plan, settings, layout and project notes without changing files. Warnings are allowed. Errors return a nonzero exit code. |
 | `planja schema demo` | Update the two editor schemas without starting the server. The running server updates them automatically after valid edits. |
 
 ## Edit your plan
@@ -126,6 +126,44 @@ for PlanJa.
   **Auto layout** replaces all positions, including hidden cards, after
   you confirm.
 
+## Keep meeting notes
+
+Choose **Status** to open the left drawer. Create an optional UTF-8 file
+named `status.md` beside `project.yaml`. Edit it in your text editor.
+The drawer updates when you save. For example, you could write
+
+```markdown
+## Release review
+
+The pilot is **on track**. We agreed to start with two partners.
+
+- [x] Confirm the scope
+- [ ] Review the rollback plan on Friday
+```
+
+Drag the right edge to resize the drawer. The browser remembers its width
+and whether you left it open. On narrow screens, opening a card temporarily
+hides the notes. Close the card to see them again.
+
+## Review earlier meetings
+
+With Git installed, commit `project.yaml`, `config.yaml`, `layout.yaml`
+and `status.md` together after a meeting. Include the layout to keep the
+exact card positions. PlanJa reads local commits and leaves your working
+files and Git branch in place.
+
+- Open **Live · Working files** to pick a commit by local date, time,
+  last seven characters of its hash or commit message. The list shows
+  changes to those four files on the current branch. Merged changes
+  appear at the merge commit. The picker appears once Git has a matching
+  commit. Reload the page if you just created the repository.
+- Use the arrows to step back or forward. You can search, filter, zoom
+  and open either drawer. Card positions are read-only. PlanJa calculates
+  missing positions for this view without saving them.
+- Choose **Back to live** to see your current files, including uncommitted
+  edits. If an older plan is missing a required file or has invalid YAML,
+  you can skip that commit with the arrows.
+
 ## Share a copy
 
 Open **Export…** and choose a format.
@@ -134,7 +172,12 @@ Open **Export…** and choose a format.
 - **Standalone HTML** saves an interactive, read-only copy. Open the file
   in a browser with JavaScript enabled. You can search, filter, zoom and
   open details offline without installing PlanJa. Later edits to your
-  project do not change the copy.
+  project do not change the copy. To share meeting notes, select
+  **Include project status in HTML** before choosing **Standalone HTML**.
+  This includes the entire status file, even when you hide some cards.
+
+You can export an earlier meeting the same way. The filename includes the
+end of the commit hash. The copy contains only the version you selected.
 
 Both formats include dimmed cards. Use **Hide others** to leave cards out.
 The HTML file includes the notes, links and details of every included card.

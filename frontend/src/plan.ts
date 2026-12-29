@@ -35,6 +35,7 @@ export type Plan = {
   edges: { source: string; target: string }[]
   layout: Layout
   revision: string
+  statusMarkdown: string | null
   layoutValid: boolean
   diagnostics: {
     file: string
@@ -86,6 +87,8 @@ export type Settings = {
   locked: boolean
   mini: boolean
   drawerWidth?: number
+  statusWidth?: number
+  statusOpen?: boolean
   viewport?: Viewport
 }
 export function settingsFor(key: string): Settings {

@@ -67,7 +67,13 @@ function download(blob: Blob, filename: string) {
 export type ExportFormat = 'png' | 'html'
 export type Standalone = { plan: Plan; settings: Settings }
 
-function snapshot(plan: Plan, positions: Layout, visible: Set<string>, settings: Settings): Standalone {
+function snapshot(
+  plan: Plan,
+  positions: Layout,
+  visible: Set<string>,
+  settings: Settings,
+  includeStatus: boolean,
+): Standalone {
   // Copy only the displayed data. The live snapshot also contains unused
   // positions, diagnostics, field options and references to hidden cards.
   const { card, statuses, badges } = plan.config
@@ -95,6 +101,7 @@ function snapshot(plan: Plan, positions: Layout, visible: Set<string>, settings:
   return {
     plan: {
       name: plan.name,
+      statusMarkdown: includeStatus ? plan.statusMarkdown : null,
       config: { card, statuses, badges, fields },
       cards,
       edges: plan.edges.filter(({ source, target }) => visible.has(source) && visible.has(target)),
@@ -104,7 +111,10 @@ function snapshot(plan: Plan, positions: Layout, visible: Set<string>, settings:
       layoutValid: true,
       diagnostics: [],
     },
-    settings: { theme: settings.theme, filters, hide: settings.hide, locked: true, mini: false },
+    settings: {
+      theme: settings.theme, filters, hide: settings.hide, locked: true, mini: false,
+      statusOpen: includeStatus,
+    },
   }
 }
 
@@ -114,8 +124,14 @@ async function asset(url: string) {
   return response.text()
 }
 
-export async function exportHtml(plan: Plan, positions: Layout, visible: Set<string>, settings: Settings) {
-  const data = snapshot(plan, positions, visible, settings)
+export async function exportHtml(
+  plan: Plan,
+  positions: Layout,
+  visible: Set<string>,
+  settings: Settings,
+  includeStatus: boolean,
+) {
+  const data = snapshot(plan, positions, visible, settings, includeStatus)
   const [script, css] = await Promise.all([
     asset(document.querySelector<HTMLScriptElement>('script[type="module"][src]')!.src),
     asset(document.querySelector<HTMLLinkElement>('link[rel="stylesheet"]')!.href),
