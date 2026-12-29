@@ -10,7 +10,18 @@ permissions:
   contents: read
 
 jobs:
+  dependency-age:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check that every locked release is at least seven days old
+        run: python3 scripts/check_release_age.py
+
   test:
+    needs: dependency-age
     strategy:
       fail-fast: false
       matrix:
@@ -21,6 +32,8 @@ jobs:
         shell: bash
     env:
       PYTHONUTF8: '1'
+      UV_EXCLUDE_NEWER: '7 days'
+      NPM_CONFIG_MIN_RELEASE_AGE: '7'
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

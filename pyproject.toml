@@ -11,15 +11,15 @@ license = "MIT"
 license-files = ["LICENSE", "THIRD_PARTY.md"]
 requires-python = ">=3.12"
 dependencies = [
-  "fastapi==0.170.1",
+  "fastapi==0.168.4",
   "uvicorn==0.58.0",
   "pydantic==2.14.4",
   "ruamel.yaml==0.19.1",
-  "typer==0.30.3",
+  "typer==0.29.5",
   "watchfiles==1.3.0",
   # Wheel installers do not read uv.lock. Pin the runtime dependency tree here too.
   "annotated-doc==0.0.7",
-  "annotated-types==0.9.0",
+  "annotated-types==0.8.0",
   "anyio==4.16.0",
   "click==8.5.1",
   "colorama==0.4.6; sys_platform == 'win32'",
@@ -29,7 +29,7 @@ dependencies = [
   "mdurl==0.1.2",
   "opentelemetry-api==1.46.2",
   "pydantic-core==2.50.5",
-  "pygments==2.21.1",
+  "pygments==2.21.0",
   "rich==15.0.0",
   "shellingham==1.5.4",
   "starlette==1.11.2",
@@ -42,13 +42,16 @@ planja = "planja.cli:app"
 
 [dependency-groups]
 dev = [
-  "coverage==7.18.1",
+  "coverage==7.18.0",
   "hatchling==1.33.0",
   "httpx==0.29.0",
   "pytest==9.2.0",
   "ruff==0.17.8",
   "ty==1.5.0",
 ]
+
+[tool.uv]
+exclude-newer = "7 days"
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
@@ -85,6 +88,7 @@ include = [
   "/src/planja/*.py",
   "/src/planja/config.schema.json",
   "/frontend/index.html",
+  "/frontend/.npmrc",
   "/frontend/package.json",
   "/frontend/package-lock.json",
   "/frontend/tsconfig.json",
