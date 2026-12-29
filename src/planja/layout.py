@@ -43,8 +43,9 @@ class Text(Annotation):
     @field_validator("text")
     @classmethod
     def normalize_line_breaks(cls, value: str) -> str:
-        # YAML block scalars need the same line breaks as the text editor.
-        return re.sub(r"\r\n?|[\x85\u2028\u2029]", "\n", value)
+        # Convert soft breaks from pasted text before removing other controls.
+        value = re.sub(r"\r\n?|[\v\f\x85\u2028\u2029]", "\n", value)
+        return re.sub(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]", "", value)
 
 
 class Box(Annotation, Size):

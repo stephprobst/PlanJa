@@ -155,14 +155,22 @@ def test_retry_locked_layout(
     assert list(tmp_path.iterdir()) == [path]
 
 
-def test_pasted_line_breaks_round_trip(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("pasted", "expected"),
+    [
+        ("a\nb\u2028c\x85d\u2029e\rf\r\ng\n", "a\nb\nc\nd\ne\nf\ng\n"),
+        ("Title\nFirst\vSecond\fThird", "Title\nFirst\nSecond\nThird"),
+        ("A\x00\x08\tB\nC\x0e\x1f\x7f\x80\x9fD", "A\tB\nCD"),
+    ],
+)
+def test_pasted_text_round_trip(tmp_path: Path, pasted: str, expected: str) -> None:
     path = tmp_path / "layout.yaml"
     note = Text(
         type="text",
         x=0,
         y=0,
         color="#123456",
-        text="a\nb\u2028c\x85d\u2029e\rf\r\ng\n",
+        text=pasted,
         font_size=20,
     )
     change = LayoutChange(
@@ -170,7 +178,7 @@ def test_pasted_line_breaks_round_trip(tmp_path: Path) -> None:
     )
     saved = save_layout(path, change, {})
     assert read_layout(path) == saved
-    assert note.text == "a\nb\nc\nd\ne\nf\ng\n"
+    assert note.text == expected
 
 
 @pytest.mark.parametrize("encoded", [b"A: [", b"A: [9, 9]"])

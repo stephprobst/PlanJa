@@ -87,34 +87,28 @@ export function MapAnnotation({ data, width }: NodeProps<AnnotationNode>) {
   )
 }
 
-function Properties({ note, update, remove }: {
+function Properties({ note, update, pickColor, remove }: {
   note: Annotation
-  update: (note: Annotation, done?: boolean) => void
+  update: (note: Annotation) => void
+  pickColor: (value: string, done: boolean) => void
   remove: () => void
 }) {
   const text = note.type === 'text'
   const size = text ? note.font_size : note.line_width
   const label = text ? 'Font size' : 'Line width'
   const color = text ? 'Text color' : 'Line color'
-  // React's onChange also fires for each preview. Only native change commits.
+  // React's onChange also fires for each preview.
   const picker = useRef<HTMLInputElement>(null)
-  const pickColor = useEffectEvent((event: Event) => {
-    const value = picker.current!.value
-    const next = value === note.color.toLowerCase() ? note : { ...note, color: value }
-    update(next, event.type === 'change')
-  })
+  const commitColor = useEffectEvent(() => pickColor(picker.current!.value, true))
   useLayoutEffect(() => {
     const input = picker.current!
-    input.addEventListener('input', pickColor)
-    input.addEventListener('change', pickColor)
-    return () => {
-      input.removeEventListener('input', pickColor)
-      input.removeEventListener('change', pickColor)
-    }
+    input.addEventListener('change', commitColor)
+    return () => input.removeEventListener('change', commitColor)
   }, [])
   return (
     <div className="tools note-properties">
-      <input type="color" title={color} aria-label={color} ref={picker} defaultValue={note.color} />
+      <input type="color" title={color} aria-label={color} ref={picker} defaultValue={note.color}
+        onInput={(e) => pickColor(e.currentTarget.value, false)} />
       <label>{label}
         <input type="number" min="0" step="any" key={size} defaultValue={size}
           onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
@@ -148,6 +142,7 @@ export function useAnnotations(notes: Annotation[], actions: Actions) {
   const [draft, setDraft] = useState<Draft>()
   const [editing, setEditing] = useState(false)
   const start = useRef<XYPosition | null>(null)
+  const pendingColor = useRef<string | undefined>(undefined)
 
   useEffect(() => {
     if (editing) return holdUpdates()
@@ -165,7 +160,8 @@ export function useAnnotations(notes: Annotation[], actions: Actions) {
     }
   }
 
-  function clear() {
+  function reset() {
+    pendingColor.current = undefined
     start.current = null
     setTool(undefined)
     setEditing(false)
@@ -174,11 +170,29 @@ export function useAnnotations(notes: Annotation[], actions: Actions) {
   }
 
   // An external revision can give the same list index to a different note.
-  useLayoutEffect(clear, [enabled, layoutVersion])
+  useLayoutEffect(reset, [enabled, layoutVersion])
+
+  function pickColor(value: string, done: boolean) {
+    if (selected === undefined) return
+    const note = notes[selected]
+    const changed = value !== note.color.toLowerCase()
+    pendingColor.current = changed && !done ? value : undefined
+    change(selected, changed ? { ...note, color: value } : note, done)
+  }
+
+  // A map click can unmount the picker before its native change event.
+  function finishColor() {
+    if (pendingColor.current) pickColor(pendingColor.current, true)
+  }
+
+  function clear() {
+    finishColor()
+    reset()
+  }
 
   function remove() {
     save(notes.filter((_, i) => i !== selected), notes)
-    clear()
+    reset()
   }
 
   useLayoutEffect(() => {
@@ -187,7 +201,7 @@ export function useAnnotations(notes: Annotation[], actions: Actions) {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
       if (e.key === 'Escape') {
         e.preventDefault()
-        clear()
+        reset()
       }
       if (e.key === 'Delete' && selected !== undefined && !editing && !draft) remove()
     }
@@ -197,6 +211,7 @@ export function useAnnotations(notes: Annotation[], actions: Actions) {
 
   function choose(index: number, edit = false) {
     if (!enabled) return
+    if (index !== selected || edit) finishColor()
     clearCard()
     if (index !== selected && index < notes.length) setDraft(undefined)
     select(index)
@@ -209,12 +224,16 @@ export function useAnnotations(notes: Annotation[], actions: Actions) {
     if (!done) return setDraft({ index, note })
     setDraft(undefined)
     const next = notes.slice()
+    if (index === selected && pendingColor.current) {
+      note = { ...note, color: pendingColor.current }
+      pendingColor.current = undefined
+    }
     next[index] = note
     save(next)
   }
 
   function begin() {
-    beginDrag(clear)
+    beginDrag(reset)
   }
 
   function point(e: PointerEvent) {
@@ -250,11 +269,11 @@ export function useAnnotations(notes: Annotation[], actions: Actions) {
       onPointerMove={(e) => {
         if (start.current && e.isPrimary) change(notes.length, box(e), false)
       }}
-      onPointerCancel={clear}
+      onPointerCancel={reset}
       onPointerUp={(e) => {
         if (!start.current || !e.isPrimary) return
         const note = box(e)
-        clear()
+        reset()
         if (note.width < 10 || note.height < 10) return
         change(notes.length, note)
         choose(notes.length)
@@ -307,8 +326,8 @@ export function useAnnotations(notes: Annotation[], actions: Actions) {
       ))}
       <hr />
       {enabled && !editing && selected !== undefined && notes[selected] && (
-        <Properties key={selected} note={notes[selected]}
-          update={(note, done) => change(selected, note, done)} remove={remove} />
+        <Properties key={selected} note={notes[selected]} pickColor={pickColor}
+          update={(note) => change(selected, note)} remove={remove} />
       )}
     </>
   )

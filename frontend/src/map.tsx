@@ -263,7 +263,10 @@ export function MapView({
             title={locked ? 'Unlock layout' : 'Lock layout'}
             disabled={disabled}
             aria-pressed={locked}
-            onClick={() => change({ locked: !locked })}
+            onClick={() => {
+              notes.clear()
+              change({ locked: !locked })
+            }}
           >
             {locked ? <Lock /> : <LockOpen />}
             <span className="caption">{locked ? 'Unlock layout' : 'Lock layout'}</span>
