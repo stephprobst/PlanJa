@@ -14,6 +14,12 @@ from urllib.request import Request, urlopen
 MIN_AGE = timedelta(days=7)
 ROOT = Path(__file__).parents[1]
 
+# For urgent fixes, copy the exact release from the "too new" message.
+SECURITY_EXCEPTIONS: tuple[str, ...] = (
+    # "pypi example@1.2.3",
+    # "npm @scope/example@1.2.3",
+)
+
 
 def metadata(url: str) -> dict:
     request = Request(url, headers={"Accept-Encoding": "gzip"})
@@ -79,12 +85,15 @@ def locked_packages() -> list[dict]:
 
 
 def check(pkg: dict, now: datetime) -> str | None:
-    label = f"{pkg['name']}@{pkg['version']}"
+    registry = "pypi" if "source" in pkg else "npm"
+    label = f"{registry} {pkg['name']}@{pkg['version']}"
     try:
-        uploaded = python_upload(pkg) if "source" in pkg else npm_upload(pkg)
+        uploaded = python_upload(pkg) if registry == "pypi" else npm_upload(pkg)
         eligible = uploaded + MIN_AGE
         if eligible > now:
-            return f"{label} is too new. Try again after {eligible.isoformat()}."
+            if label not in SECURITY_EXCEPTIONS:
+                return f"{label} is too new. Try again at {eligible.isoformat()}."
+            print(f"Security exception for {label} until {eligible.isoformat()}.")
     except (OSError, KeyError, ValueError, TypeError) as error:
         return f"Could not verify {label}. {error}"
     return None
@@ -98,4 +107,4 @@ if __name__ == "__main__":
         errors = list(filter(None, pool.map(lambda pkg: check(pkg, now), packages)))
     if errors:
         sys.exit("\n".join(errors))
-    print("All locked packages are at least seven days old.")
+    print("All locked packages passed the release age check.")

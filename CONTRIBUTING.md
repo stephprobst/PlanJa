@@ -58,28 +58,14 @@ uv tool install ./dist/planja-0.1.1-py3-none-any.whl
 
 ## Run the checks
 
-GitHub Actions builds the frontend and Python package on Linux for pushes
-and pull requests to `develop` and `main`. On pull requests it checks new
-package versions in `uv.lock` and `frontend/package-lock.json` against
-GitHub’s reviewed security advisories. Any matching advisory fails the
-check, regardless of severity. Dependabot still monitors existing versions.
-Dismissing an alert in the repository does not change this check.
-
-To run the Python checks and update the coverage badge locally, run
-
-```sh
-uv run --locked ruff check
-uv run --locked ruff format --check
-uv run --locked ty check
-uv run --locked coverage run -m pytest
-uv run --locked python scripts/coverage_badge.py
-```
-
-The badge measures Python statements in `src/planja`. Include
-`.github/coverage.svg` in your commit if the percentage changes.
-CI checks it against the test results.
+See the [CI workflow](.github/workflows/ci.yml) for the commands to run.
 
 ## Update dependencies
+
+Wait seven days before using a new Python or npm release. For urgent
+security fixes, ask a maintainer to review a temporary exception in
+[scripts/check_release_age.py](scripts/check_release_age.py) with the
+lockfile change. Remove the entry when the wait ends.
 
 Keep all runtime dependency versions in `pyproject.toml` in sync with
 `uv.lock`, including indirect dependencies.
