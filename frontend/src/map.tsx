@@ -43,10 +43,11 @@ type Props = {
   readOnly: false | 'copy' | 'commit'
   beginDrag: (cancel?: () => void) => void
   holdUpdates: () => () => void
-  saveAnnotations: (notes: Plan['annotations']) => void
+  layoutVersion: number
+  saveAnnotations: (notes: Plan['annotations'], previous?: Plan['annotations']) => void
   drag: (id: string, x: number, y: number, done: boolean) => void
   reset: () => void
-  undo?: () => void
+  undo?: { title: string; run: () => void }
   disabled: boolean
 }
 
@@ -62,6 +63,7 @@ export function MapView({
   readOnly,
   beginDrag,
   holdUpdates,
+  layoutVersion,
   saveAnnotations,
   drag,
   reset,
@@ -127,7 +129,7 @@ export function MapView({
   )
   const canMove = !readOnly && !disabled && !locked
   const notes = useAnnotations(plan.annotations, {
-    enabled: canMove, clearCard: () => select(), beginDrag, holdUpdates, save: saveAnnotations,
+    enabled: canMove, layoutVersion, clearCard: () => select(), beginDrag, holdUpdates, save: saveAnnotations,
   })
 
   function move(node: MapNode | AnnotationNode, done: boolean) {
@@ -272,7 +274,10 @@ export function MapView({
             <span className="caption">Auto layout</span>
           </button>
           {undo && (
-            <button title="Undo auto layout" disabled={!canMove} onClick={undo}>
+            <button title={undo.title} disabled={!canMove} onClick={() => {
+              notes.clear()
+              undo.run()
+            }}>
               <Undo2 />
               <span className="caption">Undo</span>
             </button>

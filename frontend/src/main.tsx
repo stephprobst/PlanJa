@@ -161,8 +161,11 @@ function Project({ plan, live }: { plan: Plan; live: ReturnType<typeof useProjec
             selected={selected?.id}
             beginDrag={live.beginDrag}
             holdUpdates={live.holdUpdates}
-            saveAnnotations={(annotations) => save({}, { annotations })}
-            undo={undo ? () => arrange(undo) : undefined}
+            layoutVersion={live.layoutVersion}
+            saveAnnotations={(annotations, previous) => save({}, { annotations, previous })}
+            undo={undo && (Array.isArray(undo)
+              ? { title: 'Restore deleted annotation', run: () => save({}, { annotations: undo }) }
+              : { title: 'Undo auto layout', run: () => arrange(undo) })}
             disabled={!plan.layoutValid || !!failure}
           />
         </div>

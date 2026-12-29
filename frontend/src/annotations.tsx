@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import { NodeResizeControl, useReactFlow, type Node, type NodeChange, type NodeProps, type XYPosition } from '@xyflow/react'
 import { RectangleHorizontal, Trash2, Type } from 'lucide-react'
 import type { Annotation } from './plan'
@@ -25,8 +25,27 @@ function outline({ width: w, height: h }: Box) {
     Q2 ${h * .4} 0 ${r} Q0 0 ${r} 0 Z`
 }
 
+function BoxHandles({ data }: Pick<AnnotationNode, 'data'>) {
+  // React Flow replaces the touch handlers if a callback changes mid-drag.
+  const latest = useRef(data)
+  useLayoutEffect(() => { latest.current = data })
+  const start = useCallback(() => latest.current.begin(), [])
+  const move = useCallback((_: unknown, bounds: Bounds) => latest.current.resize(bounds, false), [])
+  const end = useCallback((_: unknown, bounds: Bounds) => latest.current.resize(bounds, true), [])
+  return (['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const).map((position) => (
+    <NodeResizeControl
+      key={position}
+      className="edit-only"
+      position={position}
+      onResizeStart={start}
+      onResize={move}
+      onResizeEnd={end}
+    />
+  ))
+}
+
 export function MapAnnotation({ data, width }: NodeProps<AnnotationNode>) {
-  const { note, edit, active, begin, resize } = data
+  const { note, edit, active } = data
   const input = useRef<HTMLTextAreaElement>(null)
   // React Flow hides new nodes until it has measured them.
   const ready = !!edit && !!width
@@ -63,33 +82,39 @@ export function MapAnnotation({ data, width }: NodeProps<AnnotationNode>) {
         <path d={path} stroke={note.color} strokeWidth={note.line_width} strokeLinejoin="round" />
         <path d={path} stroke="transparent" strokeWidth={Math.max(14, note.line_width)} pointerEvents="stroke" />
       </svg>
-      {active && (['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const).map((position) => (
-        <NodeResizeControl
-          key={position}
-          className="edit-only"
-          position={position}
-          onResizeStart={begin}
-          onResize={(_, bounds) => resize(bounds, false)}
-          onResizeEnd={(_, bounds) => resize(bounds, true)}
-        />
-      ))}
+      {active && <BoxHandles data={data} />}
     </>
   )
 }
 
 function Properties({ note, update, remove }: {
   note: Annotation
-  update: (note: Annotation) => void
+  update: (note: Annotation, done?: boolean) => void
   remove: () => void
 }) {
   const text = note.type === 'text'
   const size = text ? note.font_size : note.line_width
   const label = text ? 'Font size' : 'Line width'
   const color = text ? 'Text color' : 'Line color'
+  // React's onChange also fires for each preview. Only native change commits.
+  const picker = useRef<HTMLInputElement>(null)
+  const pickColor = useEffectEvent((event: Event) => {
+    const value = picker.current!.value
+    const next = value === note.color.toLowerCase() ? note : { ...note, color: value }
+    update(next, event.type === 'change')
+  })
+  useLayoutEffect(() => {
+    const input = picker.current!
+    input.addEventListener('input', pickColor)
+    input.addEventListener('change', pickColor)
+    return () => {
+      input.removeEventListener('input', pickColor)
+      input.removeEventListener('change', pickColor)
+    }
+  }, [])
   return (
     <div className="tools note-properties">
-      <input type="color" title={color} aria-label={color} value={note.color}
-        onChange={(e) => update({ ...note, color: e.target.value })} />
+      <input type="color" title={color} aria-label={color} ref={picker} defaultValue={note.color} />
       <label>{label}
         <input type="number" min="0" step="any" key={size} defaultValue={size}
           onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
@@ -108,14 +133,15 @@ function Properties({ note, update, remove }: {
 
 type Actions = {
   enabled: boolean
+  layoutVersion: number
   clearCard: () => void
   beginDrag: (cancel?: () => void) => void
   holdUpdates: () => () => void
-  save: (notes: Annotation[]) => void
+  save: (notes: Annotation[], previous?: Annotation[]) => void
 }
 
 export function useAnnotations(notes: Annotation[], actions: Actions) {
-  const { enabled, clearCard, beginDrag, holdUpdates, save } = actions
+  const { enabled, layoutVersion, clearCard, beginDrag, holdUpdates, save } = actions
   const flow = useReactFlow()
   const [tool, setTool] = useState<Annotation['type']>()
   const [selected, select] = useState<number>()
@@ -147,16 +173,15 @@ export function useAnnotations(notes: Annotation[], actions: Actions) {
     select(undefined)
   }
 
-  useEffect(() => {
-    if (!enabled) clear()
-  }, [enabled])
+  // An external revision can give the same list index to a different note.
+  useLayoutEffect(clear, [enabled, layoutVersion])
 
   function remove() {
-    save(notes.filter((_, i) => i !== selected))
+    save(notes.filter((_, i) => i !== selected), notes)
     clear()
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!enabled || (!tool && selected === undefined)) return
     function keyboard(e: KeyboardEvent) {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
@@ -164,7 +189,7 @@ export function useAnnotations(notes: Annotation[], actions: Actions) {
         e.preventDefault()
         clear()
       }
-      if (e.key === 'Delete' && selected !== undefined && !editing) remove()
+      if (e.key === 'Delete' && selected !== undefined && !editing && !draft) remove()
     }
     window.addEventListener('keydown', keyboard)
     return () => window.removeEventListener('keydown', keyboard)
@@ -173,12 +198,14 @@ export function useAnnotations(notes: Annotation[], actions: Actions) {
   function choose(index: number, edit = false) {
     if (!enabled) return
     clearCard()
+    if (index !== selected && index < notes.length) setDraft(undefined)
     select(index)
     setEditing(edit)
   }
 
   function change(index: number, note: Annotation, done = true) {
     if (!enabled) return
+    if (note === notes[index]) return setDraft(undefined)
     if (!done) return setDraft({ index, note })
     setDraft(undefined)
     const next = notes.slice()
@@ -280,7 +307,8 @@ export function useAnnotations(notes: Annotation[], actions: Actions) {
       ))}
       <hr />
       {enabled && !editing && selected !== undefined && notes[selected] && (
-        <Properties note={notes[selected]} update={(note) => change(selected, note)} remove={remove} />
+        <Properties key={selected} note={notes[selected]}
+          update={(note, done) => change(selected, note, done)} remove={remove} />
       )}
     </>
   )

@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from planja.layout import Conflict, LayoutChange, read_layout, save_layout
+from planja.layout import Conflict, LayoutChange, Text, read_layout, save_layout
 from planja.model import Invalid, initialize, load_plan, refresh_schemas
 
 
@@ -153,6 +153,37 @@ def test_retry_locked_layout(
         assert attempts == 2 and read_layout(path) == saved
         assert saved[0].positions == {"A": (3, 4)}
     assert list(tmp_path.iterdir()) == [path]
+
+
+def test_pasted_line_breaks_round_trip(tmp_path: Path) -> None:
+    path = tmp_path / "layout.yaml"
+    note = Text(
+        type="text",
+        x=0,
+        y=0,
+        color="#123456",
+        text="a\nb\u2028c\x85d\u2029e\rf\r\ng\n",
+        font_size=20,
+    )
+    change = LayoutChange(
+        revision=read_layout(path)[1], positions={}, annotations=[note]
+    )
+    saved = save_layout(path, change, {})
+    assert read_layout(path) == saved
+    assert note.text == "a\nb\nc\nd\ne\nf\ng\n"
+
+
+@pytest.mark.parametrize("encoded", [b"A: [", b"A: [9, 9]"])
+def test_check_encoded_layout_before_replacing_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, encoded: bytes
+) -> None:
+    path = tmp_path / "layout.yaml"
+    path.write_bytes(b"A: [1, 2]")
+    change = LayoutChange(revision=read_layout(path)[1], positions={"A": (3, 4)})
+    monkeypatch.setattr("planja.layout._encode", lambda *_: encoded)
+    with pytest.raises(ValueError, match="The file is unchanged"):
+        save_layout(path, change, {"a": "A"})
+    assert path.read_bytes() == b"A: [1, 2]"
 
 
 def test_annotations_survive_card_moves_and_auto_layout(tmp_path: Path) -> None:

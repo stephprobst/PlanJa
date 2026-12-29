@@ -96,7 +96,9 @@ Unlock the layout if needed. Use the two icons beside the lock.
   select and move cards inside the box.
 
 Drag text to move it. Select text or a box outline to change its colour,
-adjust the font size or line width, or delete it.
+adjust the font size or line width, or delete it. To delete the selection,
+press **Delete** or click the bin. Click **Undo** to restore it before
+you or someone else changes the layout again.
 
 PlanJa saves annotations under `_annotations` in `layout.yaml`. The `x` and
 `y` coordinates mark the top left corner. **Auto layout** moves only cards.

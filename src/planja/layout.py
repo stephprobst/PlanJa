@@ -16,6 +16,7 @@ from pydantic import (
     StrictFloat,
     TypeAdapter,
     ValidationError,
+    field_validator,
 )
 from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
@@ -38,6 +39,12 @@ class Text(Annotation):
     type: Literal["text"]
     text: str
     font_size: float = Field(gt=0)
+
+    @field_validator("text")
+    @classmethod
+    def normalize_line_breaks(cls, value: str) -> str:
+        # YAML block scalars need the same line breaks as the text editor.
+        return re.sub(r"\r\n?|[\x85\u2028\u2029]", "\n", value)
 
 
 class Box(Annotation, Size):
@@ -170,6 +177,14 @@ def save_layout(
     notes = existing.annotations if change.annotations is None else change.annotations
     layout = Layout(positions=result, annotations=notes)
     data = _encode(layout, original, notes != existing.annotations)
+    try:
+        verified = parse_layout(path, data)
+    except Invalid as error:
+        raise ValueError(
+            "Cannot read the new layout. The file is unchanged."
+        ) from error
+    if verified != layout:
+        raise ValueError("Saving would change the layout data. The file is unchanged.")
 
     def check_revision() -> None:
         if _revision(path, read_optional(path)) != revision:

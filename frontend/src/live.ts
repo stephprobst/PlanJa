@@ -3,7 +3,8 @@ import { useHistory } from './history'
 import { api } from './session'
 import { place, type Annotation, type Layout, type Plan } from './plan'
 
-type SaveOptions = { reset?: boolean; previous?: Layout; annotations?: Annotation[] }
+type Undo = Layout | Annotation[]
+type SaveOptions = { reset?: boolean; previous?: Undo; annotations?: Annotation[] }
 type Snapshot = Omit<Plan, 'config'> & { config: Plan['config'] | null }
 
 export function useProject(standalone?: Plan) {
@@ -13,7 +14,8 @@ export function useProject(standalone?: Plan) {
   const [positions, setPositions] = useState<Layout>(standalone?.layout ?? {})
   const [connection, setConnection] = useState('')
   const [failure, setFailure] = useState('')
-  const [undo, setUndo] = useState<Layout>()
+  const [undo, setUndo] = useState<Undo>()
+  const [layoutVersion, setLayoutVersion] = useState(0)
   const revision = useRef('')
   const generated = useRef<Layout>({})
   const pending = useRef(Promise.resolve())
@@ -112,13 +114,20 @@ export function useProject(standalone?: Plan) {
         if (data.config) {
           // Keep unsaved cards in place across plan edits. A changed or
           // deleted layout takes precedence over these temporary positions.
-          const previous = revision.current === data.revision ? generated.current : {}
+          const external = revision.current !== data.revision
+          const previous = external ? {} : generated.current
           const layout = place({ ...data, config: data.config, layout: { ...previous, ...data.layout } })
-          if (revision.current !== data.revision) setUndo(undefined)
-          else setUndo((saved) =>
-            saved && Object.keys(saved).length === data.cards.length &&
-            data.cards.every(({ id }) => Object.hasOwn(saved, id)) ? saved : undefined,
-          )
+          if (external) {
+            setLayoutVersion((version) => version + 1)
+            setUndo(undefined)
+          } else {
+            setUndo((saved) => {
+              // Only undoing auto layout depends on the set of cards.
+              if (!saved || Array.isArray(saved)) return saved
+              return Object.keys(saved).length === data.cards.length &&
+                data.cards.every(({ id }) => Object.hasOwn(saved, id)) ? saved : undefined
+            })
+          }
           setPositions(layout)
           generated.current = Object.fromEntries(
             Object.entries(layout).filter(([id]) => !Object.hasOwn(data.layout, id)),
@@ -158,5 +167,5 @@ export function useProject(standalone?: Plan) {
     }
   }, [standalone, paused])
 
-  return { timeline, snapshot, positions, setPositions, connection, failure, beginDrag, holdUpdates, save, undo }
+  return { timeline, snapshot, positions, setPositions, connection, failure, beginDrag, holdUpdates, save, undo, layoutVersion }
 }
