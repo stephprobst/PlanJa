@@ -355,6 +355,12 @@ dt {
 article dt::after {
   content: ':';
 }
+article dd a {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  outline-offset: -2px;
+}
 dd {
   font-weight: 550;
 }
