@@ -111,6 +111,8 @@ include = [
   "/frontend/src/*.ts",
   "/frontend/src/*.tsx",
   "/frontend/src/*.css",
+  "/frontend/src/excalifont/*.woff2",
+  "/frontend/src/excalifont/LICENSE",
   "/scripts/*.py",
   "/tests/test_*.py",
 ]

@@ -47,7 +47,7 @@ export async function exportMap(nodes: Node[], name: string) {
     width,
     height,
     pixelRatio: ratio,
-    // Kalam is already inlined in the application stylesheet.
+    // The annotation font is already inlined in the application stylesheet.
     fontEmbedCSS: Array.from(document.querySelector<HTMLLinkElement>('link[rel="stylesheet"]')!.sheet!.cssRules)
       .filter((rule) => rule instanceof CSSFontFaceRule)
       .map((rule) => rule.cssText)
