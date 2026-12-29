@@ -139,7 +139,8 @@ header {
   color: white;
   font-weight: 600;
 }
-.primary:hover {
+.primary:hover,
+button.primary[aria-expanded='true'] {
   color: white;
   background: #284acc;
 }
@@ -167,6 +168,19 @@ header {
 .popover button {
   justify-content: start;
   width: 100%;
+}
+.export-options button {
+  text-align: left;
+  padding: 8px 12px;
+  gap: 12px;
+  color: var(--text);
+  font-weight: 600;
+}
+.export-options small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 400;
 }
 .results {
   width: max(100%, 410px);
@@ -254,6 +268,12 @@ header {
   padding: 10px 14px;
   font-weight: 600;
   pointer-events: none;
+}
+main:has(.drawer) .legend {
+  top: 20px;
+  bottom: auto;
+  left: 20px;
+  transform: none;
 }
 .legend span::before,
 .status i {
@@ -389,13 +409,35 @@ article .badges {
   top: 0;
   bottom: 0;
   right: 0;
-  width: min(380px, 95vw);
-  padding: 22px 24px;
   background: var(--surface);
   border-left: 1px solid var(--border);
   box-shadow: -6px 0 22px #17284b08;
+}
+.drawer-scroll {
+  height: 100%;
+  padding: 22px 24px;
   overflow: auto;
   overflow-wrap: anywhere;
+}
+.drawer-grip {
+  position: absolute;
+  inset: 0 auto 0 -7px;
+  width: 14px;
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+  display: grid;
+  place-items: center;
+}
+.drawer-grip::after {
+  content: '';
+  border-radius: 4px;
+  width: 4px;
+  height: 44px;
+  background: var(--line);
+}
+.drawer-grip:is(:hover, :active, :focus-visible)::after {
+  background: var(--accent);
 }
 .drawer h2 {
   font-size: 24px;

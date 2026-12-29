@@ -6,8 +6,8 @@ export default defineConfig({
   build: {
     outDir: '../src/planja/static',
     emptyOutDir: true,
-    rollupOptions: {
-      output: { manualChunks: { graph: ['@xyflow/react', '@dagrejs/dagre'] } },
-    },
+    // Standalone exports embed the app as one script and one stylesheet.
+    rollupOptions: { output: { inlineDynamicImports: true } },
+    chunkSizeWarningLimit: 750,
   },
 })
