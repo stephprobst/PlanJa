@@ -56,6 +56,29 @@ To install it, use the actual filename from `dist` in the following command.
 uv tool install ./dist/planja-0.1.1-py3-none-any.whl
 ```
 
+## Publish to PyPI
+
+Use `major.minor.patch` versions. Before 1.0, increase the patch number
+for fixes and the minor number for features or breaking changes. Call out
+breaking changes in the pull request. From 1.0, increase the major number
+for breaking changes.
+
+1. Check the version with `uv version --short`. If it needs to change,
+   run `uv version --bump patch --no-sync` or replace `patch` with `minor`
+   or `major`. Include both `pyproject.toml` and `uv.lock` in the pull request.
+2. Once the release changes have merged and CI passes on `main`, open
+   **Actions → Publish to PyPI → Run workflow**. Select `main` and enter
+   the version from `pyproject.toml` without a `v` prefix. This confirms
+   which version you reviewed. The workflow stops if the versions differ
+   or PyPI already has that version.
+3. Check the commit and the build results before approving the `pypi`
+   deployment. If a fix has landed since the run started, reject the
+   deployment and start a new run to include it.
+
+Only a manual run can publish. After approval, GitHub sends the wheel and
+source archive from that run to PyPI using Trusted Publishing. You do not
+need a PyPI API token.
+
 ## Run the checks
 
 See the [CI workflow](.github/workflows/ci.yml) for the commands to run.
