@@ -1,0 +1,38 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "planja"
+version = "0.1.0"
+description = "Explore a local YAML project as an interactive dependency map"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "THIRD_PARTY*"]
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi>=0.116,<1",
+  "uvicorn>=0.35,<1",
+  "pydantic>=2.11,<3",
+  "ruamel.yaml>=0.18.14,<0.20",
+  "typer>=0.16,<1",
+  "watchfiles>=1.1,<2",
+]
+
+[project.scripts]
+planja = "planja.cli:app"
+
+[dependency-groups]
+dev = ["httpx>=0.28", "pytest>=8", "ruff>=0.12", "ty>=0.0.1", "hatchling>=1.27,<2"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/planja"]
+artifacts = ["src/planja/static/**"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"examples/config.yaml" = "planja/examples/config.yaml"
+"examples/project.yaml" = "planja/examples/project.yaml"
+
+[tool.hatch.build.targets.sdist]
+artifacts = ["src/planja/static/**"]
+exclude = ["/frontend/node_modules"]
