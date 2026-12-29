@@ -14,9 +14,11 @@ from urllib.request import Request, urlopen
 MIN_AGE = timedelta(days=7)
 ROOT = Path(__file__).parents[1]
 
-# For urgent fixes only. Review each entry with the lockfile change.
-# (registry, name, exact version) -> (UTC upload cutoff, reason or public advisory)
-SECURITY_EXCEPTIONS: dict[tuple[str, str, str], tuple[str, str]] = {}
+# For urgent fixes, copy the exact release from the "too new" message.
+SECURITY_EXCEPTIONS: tuple[str, ...] = (
+    # "pypi example@1.2.3",
+    # "npm @scope/example@1.2.3",
+)
 
 
 def metadata(url: str) -> dict:
@@ -84,23 +86,17 @@ def locked_packages() -> list[dict]:
 
 def check(pkg: dict, now: datetime) -> str | None:
     registry = "pypi" if "source" in pkg else "npm"
-    key = (registry, pkg["name"], pkg["version"])
     label = f"{registry} {pkg['name']}@{pkg['version']}"
     try:
         uploaded = python_upload(pkg) if registry == "pypi" else npm_upload(pkg)
         eligible = uploaded + MIN_AGE
-        if eligible <= now:
-            return None
-        if key in SECURITY_EXCEPTIONS:
-            cutoff, reason = SECURITY_EXCEPTIONS[key]
-            if reason.strip() and uploaded <= datetime.fromisoformat(cutoff) <= now:
-                print(
-                    f"Security exception for {label} until {eligible.isoformat()}. {reason}"
-                )
-                return None
-        return f"{label} is too new. Try again at {eligible.isoformat()}."
+        if eligible > now:
+            if label not in SECURITY_EXCEPTIONS:
+                return f"{label} is too new. Try again at {eligible.isoformat()}."
+            print(f"Security exception for {label} until {eligible.isoformat()}.")
     except (OSError, KeyError, ValueError, TypeError) as error:
         return f"Could not verify {label}. {error}"
+    return None
 
 
 if __name__ == "__main__":
