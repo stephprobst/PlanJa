@@ -2,6 +2,7 @@
 
 import asyncio
 import hashlib
+import secrets
 from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -120,8 +121,15 @@ class Project:
 
 
 def create_app(
-    directory: Path, port: int = PORT, closing: Callable[[], bool] = lambda: False
+    directory: Path,
+    port: int = PORT,
+    *,
+    token: str,
+    closing: Callable[[], bool] = lambda: False,
 ) -> FastAPI:
+    if not token:
+        raise ValueError("A session token is required.")
+    authorization = f"Bearer {token}".encode("ascii")
     project = Project(directory)
     history = History(project.directory)
     updated = asyncio.Event()
@@ -166,8 +174,16 @@ def create_app(
             and origin != f"http://{host}"
         ):
             return Response(status_code=403)
-        response = await call_next(request)
+        # The public app shell has no project data. Protect all API requests,
+        # including the update stream, before reading any request body.
+        if request.url.path.startswith("/api/") and not secrets.compare_digest(
+            request.headers.get("authorization", "").encode("latin-1"), authorization
+        ):
+            response = Response(status_code=401, headers={"WWW-Authenticate": "Bearer"})
+        else:
+            response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"
+        response.headers["Referrer-Policy"] = "same-origin"
         response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Content-Security-Policy"] = (

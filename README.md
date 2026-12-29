@@ -10,17 +10,31 @@ wheel and open a terminal in the folder that contains it. If you have a
 source checkout instead, [build the wheel](#build-from-source) first.
 
 ```sh
-uv tool install ./planja-0.1.0-py3-none-any.whl
+uv tool install ./planja-0.1.1-py3-none-any.whl
 planja init demo
 planja run demo
 ```
 
 Installation may need an internet connection. Once installed, PlanJa works
-offline. You do not need Node.js or an account to use the wheel.
+offline. The wheel requires exact versions of its Python dependencies.
+You do not need Node.js or an account to use it. If you already installed
+PlanJa with uv, add `--reinstall` after `uv tool install` to replace it.
 
 Open `demo/project.yaml` in your editor. Change the title of `Review` and
 save the file. The browser updates the card in place. Press **Ctrl+C** in
 the terminal to stop the server. Next time, run `planja run demo` again.
+
+## Open a private session
+
+Each run opens a new private link on this computer. The browser removes
+the key from the address bar and keeps it in the tab so you can reload.
+If the browser does not open, or you use `--no-browser`, copy the full
+link from the terminal, including the part after `#`.
+
+Keep the link private. Anyone who can reach the local server and has the
+link can view the plan and its history and move cards. Press **Ctrl+C**
+to end the session and close the tab when you finish. Start PlanJa again
+to get a new link. Old links and bookmarks cannot open a new session.
 
 ## Choose a command
 
@@ -208,10 +222,10 @@ Use Node.js 22.12 or later for the frontend. From the repository root, run
 the following commands in order. The wheel includes the compiled map.
 
 ```sh
-npm ci --prefix frontend
+npm ci --ignore-scripts --prefix frontend
 npm run build --prefix frontend
 uv sync --locked
-uv build
+uv build --no-build-isolation
 ```
 
 For the installation steps above, use the wheel in `dist`. To work from
@@ -219,7 +233,9 @@ the checkout, use `uv run planja` in place of `planja`. Repeat the frontend
 build after changing browser code.
 
 Run `uv run pytest`, `uv run ruff check`, `uv run ruff format --check`
-and `uv run ty check`. After changing dependencies, review their licenses
+and `uv run ty check`. When updating dependencies, keep the direct and
+indirect runtime versions in `pyproject.toml` in sync with `uv.lock`.
+Wheel installers use the versions in `pyproject.toml`. Review the licenses
 and run `uv run python scripts/notices.py` to update the bundled notices.
 
 PlanJa uses the [MIT license](LICENSE). Keep the [third-party notices](THIRD_PARTY.md)

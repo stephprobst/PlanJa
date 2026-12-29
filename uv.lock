@@ -202,13 +202,30 @@ wheels = [
 
 [[package]]
 name = "planja"
-version = "0.1.0"
+version = "0.1.1"
 source = { editable = "." }
 dependencies = [
+    { name = "annotated-doc" },
+    { name = "annotated-types" },
+    { name = "anyio" },
+    { name = "click" },
+    { name = "colorama", marker = "sys_platform == 'win32'" },
     { name = "fastapi" },
+    { name = "h11" },
+    { name = "idna" },
+    { name = "markdown-it-py" },
+    { name = "mdurl" },
+    { name = "opentelemetry-api" },
     { name = "pydantic" },
+    { name = "pydantic-core" },
+    { name = "pygments" },
+    { name = "rich" },
     { name = "ruamel-yaml" },
+    { name = "shellingham" },
+    { name = "starlette" },
     { name = "typer" },
+    { name = "typing-extensions" },
+    { name = "typing-inspection" },
     { name = "uvicorn" },
     { name = "watchfiles" },
 ]
@@ -224,21 +241,38 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "fastapi", specifier = ">=0.116,<1" },
-    { name = "pydantic", specifier = ">=2.11,<3" },
-    { name = "ruamel-yaml", specifier = ">=0.18.14,<0.20" },
-    { name = "typer", specifier = ">=0.16,<1" },
-    { name = "uvicorn", specifier = ">=0.35,<1" },
-    { name = "watchfiles", specifier = ">=1.1,<2" },
+    { name = "annotated-doc", specifier = "==0.0.7" },
+    { name = "annotated-types", specifier = "==0.9.0" },
+    { name = "anyio", specifier = "==4.16.0" },
+    { name = "click", specifier = "==8.5.1" },
+    { name = "colorama", marker = "sys_platform == 'win32'", specifier = "==0.4.6" },
+    { name = "fastapi", specifier = "==0.170.1" },
+    { name = "h11", specifier = "==0.16.0" },
+    { name = "idna", specifier = "==3.22" },
+    { name = "markdown-it-py", specifier = "==4.4.0" },
+    { name = "mdurl", specifier = "==0.1.2" },
+    { name = "opentelemetry-api", specifier = "==1.46.2" },
+    { name = "pydantic", specifier = "==2.14.4" },
+    { name = "pydantic-core", specifier = "==2.50.5" },
+    { name = "pygments", specifier = "==2.21.1" },
+    { name = "rich", specifier = "==15.0.0" },
+    { name = "ruamel-yaml", specifier = "==0.19.1" },
+    { name = "shellingham", specifier = "==1.5.4" },
+    { name = "starlette", specifier = "==1.11.2" },
+    { name = "typer", specifier = "==0.30.3" },
+    { name = "typing-extensions", specifier = "==4.16.0" },
+    { name = "typing-inspection", specifier = "==0.4.5" },
+    { name = "uvicorn", specifier = "==0.58.0" },
+    { name = "watchfiles", specifier = "==1.3.0" },
 ]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "hatchling", specifier = ">=1.27,<2" },
-    { name = "httpx", specifier = ">=0.28" },
-    { name = "pytest", specifier = ">=8" },
-    { name = "ruff", specifier = ">=0.12" },
-    { name = "ty", specifier = ">=0.0.1" },
+    { name = "hatchling", specifier = "==1.33.0" },
+    { name = "httpx", specifier = "==0.29.0" },
+    { name = "pytest", specifier = "==9.2.0" },
+    { name = "ruff", specifier = "==0.17.8" },
+    { name = "ty", specifier = "==1.5.0" },
 ]
 
 [[package]]

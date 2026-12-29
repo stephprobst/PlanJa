@@ -1,3 +1,4 @@
+import secrets
 import shutil
 import socket
 import subprocess
@@ -25,7 +26,10 @@ def client(tmp_path: Path) -> Generator[httpx.Client]:
         sock.bind((HOST, 0))
         port = sock.getsockname()[1]
         url = f"http://{HOST}:{port}"
-        app = create_app(tmp_path, port, closing=lambda: server.should_exit)
+        token = secrets.token_urlsafe(32)
+        app = create_app(
+            tmp_path, port, token=token, closing=lambda: server.should_exit
+        )
         server = uvicorn.Server(uvicorn.Config(app, log_level="error"))
         thread = Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
         thread.start()
@@ -35,11 +39,39 @@ def client(tmp_path: Path) -> Generator[httpx.Client]:
                 assert thread.is_alive() and time.monotonic() < deadline
                 time.sleep(0.01)
             with httpx.Client(base_url=url, trust_env=False) as session:
+                session.headers["authorization"] = f"Bearer {token}"
                 yield session
         finally:
             server.should_exit = True
             thread.join(timeout=5)
             assert not thread.is_alive()
+
+
+def test_private_session_required(client: httpx.Client, tmp_path: Path) -> None:
+    revision = client.get("/api/snapshot").json()["revision"]
+    auth = client.headers.pop("authorization")
+    client.headers["origin"] = str(client.base_url).rstrip("/")
+    for headers in [
+        {},
+        {"authorization": "Bearer expired"},
+        {"authorization": auth[:-1]},
+    ]:
+        for endpoint in ["snapshot", "history", "history/unknown", "events"]:
+            with client.stream("GET", f"/api/{endpoint}", headers=headers) as response:
+                assert response.status_code == 401
+                assert response.headers["www-authenticate"] == "Bearer"
+                assert response.headers["cache-control"] == "no-store"
+        change = {"revision": revision, "positions": {"API": [40, 20]}}
+        assert (
+            client.put("/api/layout", headers=headers, json=change).status_code == 401
+        )
+    assert not (tmp_path / "layout.yaml").exists()
+    assert client.get("/api/snapshot", params={"session": auth[7:]}).status_code == 401
+    response = client.get("/api/snapshot", headers={"authorization": auth})
+    assert response.status_code == 200
+    assert auth[7:] not in response.text
+    assert "set-cookie" not in response.headers
+    assert response.headers["referrer-policy"] == "same-origin"
 
 
 def test_server_boundaries(client: httpx.Client, tmp_path: Path) -> None:
