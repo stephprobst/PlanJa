@@ -39,6 +39,7 @@ type Props = {
   selected?: string
   select: (id?: string) => void
   visit: (id: string) => void
+  readOnly: boolean
   beginDrag: () => void
   drag: (id: string, x: number, y: number, done: boolean) => void
   reset: () => void
@@ -54,6 +55,7 @@ export function MapView({
   selected,
   select,
   visit,
+  readOnly,
   beginDrag,
   drag,
   reset,
@@ -116,7 +118,7 @@ export function MapView({
       }),
     [cardData, positions, focus, relations, config, filters],
   )
-  const canMove = !disabled && !locked
+  const canMove = !readOnly && !disabled && !locked
   return (
     <>
       <ReactFlow<MapNode>
@@ -203,22 +205,24 @@ export function MapView({
           <span className="outgoing">Dependent</span>
         </div>
       )}
-      <div className="tools layout">
-        <button
-          title={locked ? 'Unlock layout' : 'Lock layout'}
-          disabled={disabled}
-          aria-pressed={locked}
-          onClick={() => change({ locked: !locked })}
-        >
-          {locked ? <Lock /> : <LockOpen />}
-          <span className="caption">{locked ? 'Unlock layout' : 'Lock layout'}</span>
-        </button>
-        <hr />
-        <button title="Auto layout" disabled={!canMove || !plan.cards.length} onClick={reset}>
-          <Workflow />
-          <span className="caption">Auto layout</span>
-        </button>
-      </div>
+      {!readOnly && (
+        <div className="tools layout">
+          <button
+            title={locked ? 'Unlock layout' : 'Lock layout'}
+            disabled={disabled}
+            aria-pressed={locked}
+            onClick={() => change({ locked: !locked })}
+          >
+            {locked ? <Lock /> : <LockOpen />}
+            <span className="caption">{locked ? 'Unlock layout' : 'Lock layout'}</span>
+          </button>
+          <hr />
+          <button title="Auto layout" disabled={!canMove || !plan.cards.length} onClick={reset}>
+            <Workflow />
+            <span className="caption">Auto layout</span>
+          </button>
+        </div>
+      )}
     </>
   )
 }

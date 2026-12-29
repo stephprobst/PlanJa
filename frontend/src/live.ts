@@ -3,9 +3,9 @@ import { place, type Layout, type Plan } from './plan'
 
 type Snapshot = Omit<Plan, 'config'> & { config: Plan['config'] | null }
 
-export function useProject() {
-  const [snapshot, setSnapshot] = useState<Snapshot>()
-  const [positions, setPositions] = useState<Layout>({})
+export function useProject(standalone?: Plan) {
+  const [snapshot, setSnapshot] = useState<Snapshot | undefined>(standalone)
+  const [positions, setPositions] = useState<Layout>(standalone?.layout ?? {})
   const [connection, setConnection] = useState('')
   const [failure, setFailure] = useState('')
   const revision = useRef('')
@@ -45,6 +45,7 @@ export function useProject() {
   }, [])
 
   useEffect(() => {
+    if (standalone) return
     const refresh = async () => {
       const current = ++request.current
       const writes = pending.current
@@ -89,7 +90,7 @@ export function useProject() {
       clearTimeout(retry)
       events.close()
     }
-  }, [save])
+  }, [save, standalone])
 
   return { snapshot, positions, setPositions, connection, failure, beginDrag, save }
 }

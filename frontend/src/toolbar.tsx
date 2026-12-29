@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Check, Download, Folder, ListFilter, Monitor, Moon, Search, Sun, X } from 'lucide-react'
+import {
+  Check, ChevronDown, Download, FileCode, Folder, Image, ListFilter, Lock, Monitor, Moon, Search, Sun, X,
+} from 'lucide-react'
 import { filterGroups, searchText, type Plan, type Settings } from './plan'
 import { Status } from './cards'
+import type { ExportFormat } from './export'
 
 type Props = {
   plan: Plan
@@ -9,7 +12,7 @@ type Props = {
   change: (patch: Partial<Settings>) => void
   visible: Set<string>
   visit: (id: string) => void
-  download: () => void
+  download?: (format: ExportFormat) => void
   busy: boolean
 }
 
@@ -21,6 +24,7 @@ export function Toolbar({ plan, settings, change, visible, visit, download, busy
   const [index, setIndex] = useState(0)
   const search = useRef<HTMLInputElement>(null)
   const header = useRef<HTMLElement>(null)
+  const exportButton = useRef<HTMLButtonElement>(null)
   const { theme, filters, hide } = settings
   const ThemeIcon = themes[theme]
   const count = Object.values(filters).flat().length
@@ -41,6 +45,7 @@ export function Toolbar({ plan, settings, change, visible, visit, download, busy
       if (e.key === 'Escape' && menu) {
         e.stopImmediatePropagation()
         setMenu('')
+        if (menu === 'export') exportButton.current?.focus()
         search.current?.blur()
       }
     }
@@ -73,6 +78,11 @@ export function Toolbar({ plan, settings, change, visible, visit, download, busy
     setQuery('')
     setIndex(0)
     search.current?.blur()
+  }
+
+  function choose(format: ExportFormat) {
+    setMenu('')
+    download?.(format)
   }
 
   function option(label: string, name: string, icon: ReactNode) {
@@ -219,18 +229,43 @@ export function Toolbar({ plan, settings, change, visible, visit, download, busy
           </div>
         )}
       </div>
-      <button
-        className="primary"
-        disabled={!visible.size || busy}
-        title="Export the map as a PNG"
-        onClick={() => {
-          setMenu('')
-          download()
-        }}
-      >
-        <Download />
-        <span className="caption">{busy ? 'Exporting…' : 'Export PNG'}</span>
-      </button>
+      {download ? (
+        <div
+          className="relative"
+          onBlur={(e) => {
+            if (menu === 'export' && !e.currentTarget.contains(e.relatedTarget)) setMenu('')
+          }}
+        >
+          <button
+            ref={exportButton}
+            className="primary"
+            disabled={!visible.size || busy}
+            aria-expanded={menu === 'export'}
+            title="Export map"
+            onClick={() => setMenu(menu === 'export' ? '' : 'export')}
+          >
+            <Download />
+            <span className="caption">{busy ? 'Exporting…' : 'Export…'}</span>
+            <ChevronDown size={14} />
+          </button>
+          {menu === 'export' && (
+            <div className="popover export-options">
+              <button onClick={() => choose('png')} aria-label="PNG">
+                <Image />
+                <span>PNG<small>Image of the map</small></span>
+              </button>
+              <button onClick={() => choose('html')} aria-label="Standalone HTML">
+                <FileCode />
+                <span>Standalone HTML<small>Interactive map with notes and links</small></span>
+              </button>
+            </div>
+          )}
+        </div>
+      ) : (
+        <span className="flex items-center gap-2" title="Read-only copy">
+          <Lock /><span className="caption">Read-only</span>
+        </span>
+      )}
     </header>
   )
 }

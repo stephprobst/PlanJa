@@ -85,6 +85,7 @@ export type Settings = {
   hide: boolean
   locked: boolean
   mini: boolean
+  drawerWidth?: number
   viewport?: Viewport
 }
 export function settingsFor(key: string): Settings {

@@ -111,6 +111,9 @@ for PlanJa.
 - Hover over a card. Blue marks its direct prerequisites and green marks
   the cards that depend on it. Click to open its details. Press **Esc**
   or click the canvas to close them.
+- Drag the drawer’s left edge to change its width. You can also focus the
+  edge with **Tab** and use the left and right arrow keys. Double-click
+  the edge to reset it. The browser remembers the width for this project.
 - Press **Ctrl+K** to search. Select a result to center it and read its
   notes. If filters hide it, you can clear them when you open it.
 - In **Filters**, choose any number of values. A card must match at least
@@ -121,8 +124,22 @@ for PlanJa.
   each project at the same local address.
 - Drag a card to move it. **Lock layout** prevents accidental moves.
   **Auto layout** replaces all positions, including hidden cards, after
-  you confirm. **Export PNG** saves the whole filtered map without the
-  controls or drawer.
+  you confirm.
+
+## Share a copy
+
+Open **Export…** and choose a format.
+
+- **PNG** saves an image of the whole map without the controls or drawer.
+- **Standalone HTML** saves an interactive, read-only copy. Open the file
+  in a browser with JavaScript enabled. You can search, filter, zoom and
+  open details offline without installing PlanJa. Later edits to your
+  project do not change the copy.
+
+Both formats include dimmed cards. Use **Hide others** to leave cards out.
+The HTML file includes the notes, links and details of every included card.
+Check these before sharing. Fields set to `hidden` and their filters are
+omitted from the HTML file.
 
 ## Fix a problem
 
