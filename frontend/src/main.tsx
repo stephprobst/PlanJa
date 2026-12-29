@@ -60,7 +60,7 @@ function Project({ plan, live }: { plan: Plan; live: ReturnType<typeof useProjec
 
   useEffect(() => {
     const escape = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
+      if (e.defaultPrevented || e.key !== 'Escape') return
       if (selection) select(undefined)
       else if (saved.statusOpen) change({ statusOpen: false })
     }
@@ -109,7 +109,7 @@ function Project({ plan, live }: { plan: Plan; live: ReturnType<typeof useProjec
     if (readOnly) return
     if (
       !confirm(
-        'Replace all manual positions, including hidden cards, and remove unused positions from layout.yaml?',
+        'Replace all card positions, including hidden cards, and remove unused positions? Annotations stay in place.',
       )
     )
       return
@@ -118,7 +118,7 @@ function Project({ plan, live }: { plan: Plan; live: ReturnType<typeof useProjec
 
   function arrange(layout: Layout, previous?: Layout) {
     setPositions(layout)
-    save(layout, true, previous)
+    save(layout, { reset: true, previous })
     requestAnimationFrame(() => flow.fitView({ padding: 0.1, maxZoom: 1.15 }))
   }
 
@@ -160,7 +160,12 @@ function Project({ plan, live }: { plan: Plan; live: ReturnType<typeof useProjec
             {...{ plan, positions, visible, settings, change, select, visit, drag, reset, readOnly }}
             selected={selected?.id}
             beginDrag={live.beginDrag}
-            undo={undo ? () => arrange(undo) : undefined}
+            holdUpdates={live.holdUpdates}
+            layoutVersion={live.layoutVersion}
+            saveAnnotations={(annotations, previous) => save({}, { annotations, previous })}
+            undo={undo && (Array.isArray(undo)
+              ? { title: 'Restore deleted annotation', run: () => save({}, { annotations: undo }) }
+              : { title: 'Undo auto layout', run: () => arrange(undo) })}
             disabled={!plan.layoutValid || !!failure}
           />
         </div>

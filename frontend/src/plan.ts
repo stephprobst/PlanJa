@@ -27,6 +27,10 @@ export type Card = {
   fields: Record<string, Value>
 }
 export type Layout = Record<string, [number, number]>
+export type Annotation = { x: number; y: number; color: string } & (
+  | { type: 'text'; text: string; font_size: number }
+  | { type: 'box'; width: number; height: number; line_width: number }
+)
 export type Plan = {
   project: string
   name: string
@@ -34,6 +38,7 @@ export type Plan = {
   cards: Card[]
   edges: { source: string; target: string }[]
   layout: Layout
+  annotations: Annotation[]
   revision: string
   statusMarkdown: string | null
   layoutValid: boolean

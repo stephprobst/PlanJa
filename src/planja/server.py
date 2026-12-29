@@ -19,8 +19,8 @@ from watchfiles import awatch
 from .history import PLAN_FILES, WATCHED, History, Unavailable
 from .layout import (
     Conflict,
+    Layout,
     LayoutChange,
-    Positions,
     canonical,
     read_layout,
     save_layout,
@@ -42,7 +42,7 @@ class Project:
         self.path = self.directory / "layout.yaml"
         self.plan: dict = {"config": None, "cards": [], "edges": []}
         self.ids: dict[str, str] = {}
-        self.positions: Positions = {}
+        self.layout = Layout()
         self.revision = ""
         self.plan_issues: list[dict] = []
         self.layout_issues: list[dict] = []
@@ -101,7 +101,7 @@ class Project:
                     self.status_issues = exc.diagnostics
             if "layout.yaml" in files:
                 try:
-                    positions, revision = read_layout(self.path)
+                    layout, revision = read_layout(self.path)
                 except Invalid as exc:
                     if isinstance(exc, Unreadable):
                         self.retry_files.add("layout.yaml")
@@ -110,7 +110,7 @@ class Project:
                     return changed
                 # A save through this server already updated the cached revision.
                 if self.layout_issues or revision != self.revision:
-                    self.positions, self.revision = positions, revision
+                    self.layout, self.revision = layout, revision
                     self.layout_issues = []
                     changed = True
             return changed
@@ -121,7 +121,8 @@ class Project:
                 **self.plan,
                 "project": self.key,
                 "name": self.directory.name or "PlanJa",
-                "layout": canonical(self.positions, self.ids),
+                "layout": canonical(self.layout.positions, self.ids),
+                "annotations": [item.model_dump() for item in self.layout.annotations],
                 "revision": self.revision,
                 "layoutValid": not self.layout_issues,
                 "statusMarkdown": self.status,
@@ -134,7 +135,7 @@ class Project:
         with self.lock:
             if self.layout_issues or self.plan["config"] is None:
                 raise Conflict("Fix the file errors before saving positions.")
-            self.positions, self.revision = save_layout(self.path, change, self.ids)
+            self.layout, self.revision = save_layout(self.path, change, self.ids)
             return self.revision
 
 
@@ -228,7 +229,7 @@ def create_app(
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; style-src 'self' 'unsafe-inline'; "
-            "img-src 'self' data: blob:; connect-src 'self' data: blob:; "
+            "font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' data: blob:; "
             "object-src 'none'; frame-ancestors 'none'; base-uri 'none'"
         )
         return response
@@ -236,7 +237,7 @@ def create_app(
     @app.exception_handler(RequestValidationError)
     async def bad_change(_: Request, __: RequestValidationError) -> JSONResponse:
         return JSONResponse(
-            {"detail": "Send the layout revision and two finite numbers per position."},
+            {"detail": "Check the layout revision, card positions and annotations."},
             status_code=422,
         )
 

@@ -33,6 +33,11 @@ def notices() -> str:
         version = package["version"]
         groups[read_license(frontend / key, version)].append(f"{name} {version}")
 
+    font_license = frontend / "src/excalifont/LICENSE"
+    groups[font_license.read_text(encoding="utf-8").strip()].append(
+        "Excalifont Regular 1.000"
+    )
+
     sections = [
         "# Third-party notices",
         (
@@ -44,7 +49,8 @@ def notices() -> str:
         (
             "Lucide provides the icons. Some come from Feather. The PNG exporter uses\n"
             "html-to-image, a fork of [dom-to-image](https://github.com/tsayen/dom-to-image).\n"
-            "PlanJa uses the fonts on your device."
+            "PlanJa bundles [Excalifont](https://github.com/excalidraw/excalidraw/tree/master/packages/excalidraw/fonts/Excalifont) "
+            "for annotations and uses your device fonts elsewhere."
         ),
     ]
     for text, names in groups.items():
