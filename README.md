@@ -237,8 +237,13 @@ build after changing browser code.
 
 ## Run the checks
 
-GitHub Actions builds the frontend and Python package on Linux and checks
-pull requests to `develop` and `main` for newly introduced dependency advisories.
+GitHub Actions builds the frontend and Python package on Linux for pushes
+and pull requests to `develop` and `main`. On pull requests it checks new
+package versions in `uv.lock` and `frontend/package-lock.json` against
+GitHub’s reviewed security advisories. Any matching advisory fails the
+check, regardless of severity. Dependabot still monitors existing versions.
+Dismissing an alert in the repository does not change this check.
+
 To run the Python checks and update the coverage badge locally, run
 
 ```sh

@@ -47,8 +47,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fail-on-severity: low
-          fail-on-scopes: runtime, development, unknown
-          license-check: false
+          # The PR merge commit and its parents include the target branch tip.
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Check new package versions against GitHub advisories
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python3 scripts/review_dependencies.py "$BASE_SHA"
