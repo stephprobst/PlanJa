@@ -19,6 +19,7 @@ In the map above, Cara needs security approval before she can deploy.
 A delay also pushes back Ben’s release checks and Dana’s monitoring.
 Select a card to trace those connections in either direction.
 
+- **Define your own deliverables.** Choose the fields, statuses, badges and colours that fit your project. [Decide what appears on each card](docs/user-guide.md#adapt-the-cards) and what belongs in the details drawer.
 - **Plan across teams.** Filter by owner or status to see who needs what.
 - **Review changes.** Step through Git commits to revisit the map and your Markdown notes without switching branches.
 - **Share a snapshot.** Export a PNG or send an interactive, read-only HTML file that opens in a browser.
