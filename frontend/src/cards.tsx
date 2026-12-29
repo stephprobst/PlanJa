@@ -1,4 +1,4 @@
-import { memo, type CSSProperties } from 'react'
+import { memo, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react'
 import { ArrowDownLeft, ArrowUpRight, X } from 'lucide-react'
 import Markdown from 'react-markdown'
@@ -93,14 +93,80 @@ export const MapCard = memo(function MapCard({ data }: NodeProps<MapNode>) {
   )
 })
 
+const minWidth = 280
+const defaultWidth = 380
+
+export function drawerWidth(width = defaultWidth) {
+  const maxWidth = Math.min(innerWidth * 0.95, Math.max(defaultWidth, innerWidth * 0.72))
+  return Math.round(Math.min(maxWidth, Math.max(minWidth, width)))
+}
+
 type DrawerProps = {
+  width?: number
+  resize: (width: number) => void
   plan: Plan
   card: Card
   close: () => void
   visit: (id: string) => void
 }
 
-export function Drawer({ plan, card, close, visit }: DrawerProps) {
+export function Drawer({ plan, card, close, visit, width, resize }: DrawerProps) {
+  const [size, setSize] = useState(() => drawerWidth(width))
+  const offset = useRef(0)
+
+  useEffect(() => {
+    const fit = () => setSize(drawerWidth(width))
+    window.addEventListener('resize', fit)
+    return () => window.removeEventListener('resize', fit)
+  }, [width])
+
+  function commit(value: number) {
+    const next = drawerWidth(value)
+    setSize(next)
+    resize(next)
+  }
+
+  return (
+    <aside className="drawer" aria-label="Deliverable details" style={{ width: size }}>
+      <div
+        className="drawer-grip"
+        role="separator"
+        tabIndex={0}
+        aria-label="Resize details"
+        aria-orientation="vertical"
+        aria-valuemin={drawerWidth(minWidth)}
+        aria-valuemax={drawerWidth(Infinity)}
+        aria-valuenow={size}
+        aria-valuetext={size + ' pixels'}
+        title="Drag to resize. Double-click to reset."
+        onPointerDown={(e) => {
+          if (e.button !== 0 || !e.isPrimary) return
+          offset.current = e.clientX + size
+          e.currentTarget.setPointerCapture(e.pointerId)
+        }}
+        onPointerMove={(e) => {
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) setSize(drawerWidth(offset.current - e.clientX))
+        }}
+        onLostPointerCapture={() => commit(size)}
+        onDoubleClick={() => commit(defaultWidth)}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowLeft') commit(size + 20)
+          else if (e.key === 'ArrowRight') commit(size - 20)
+          else if (e.key === 'Home') commit(minWidth)
+          else if (e.key === 'End') commit(Infinity)
+          else return
+          e.preventDefault()
+        }}
+      />
+      <DrawerContent {...{ plan, card, close, visit }} />
+    </aside>
+  )
+}
+
+// Keep Markdown rendering out of the resize loop.
+const DrawerContent = memo(function DrawerContent({
+  plan, card, close, visit,
+}: Omit<DrawerProps, 'width' | 'resize'>) {
   const data = { card, config: plan.config }
   const before = plan.edges.filter((e) => e.target === card.id).map((e) => e.source)
   const after = plan.edges.filter((e) => e.source === card.id).map((e) => e.target)
@@ -119,7 +185,7 @@ export function Drawer({ plan, card, close, visit }: DrawerProps) {
     )
   }
   return (
-    <aside className="drawer" aria-label="Deliverable details">
+    <div className="drawer-scroll">
       <div className="flex items-center gap-3">
         <strong className="identifier">{card.id}</strong>
         <Status {...data} />
@@ -152,6 +218,6 @@ export function Drawer({ plan, card, close, visit }: DrawerProps) {
       <Fields {...data} view="drawer" />
       {links('Depends on', before)}
       {links('Needed by', after)}
-    </aside>
+    </div>
   )
-}
+})
