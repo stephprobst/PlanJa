@@ -112,33 +112,6 @@ If you add `phase` while PlanJa is stopped, save `config.yaml` and run
 suggestions without opening the map. In VS Code, press **Ctrl+Space**
 after `phase: ` in `project.yaml` to see `Pilot` and `Rollout`.
 
-### Keep generated files out of Git
-
-If Git already tracks a schema, `planja run` leaves it alone. PlanJa
-warns you when the schema needs an update. You can still update it with
-`planja schema`.
-
-To turn on automatic updates for an existing plan, add these lines to
-`.gitignore` in the folder that contains `project.yaml`.
-
-```gitignore
-/config.schema.json
-/project.schema.json
-```
-
-In that folder, run these commands once. They keep both files on your
-computer and stage the change for your next commit.
-
-```sh
-git rm --cached --ignore-unmatch -- config.schema.json project.schema.json
-git add .gitignore
-```
-
-Commit the change so everyone gets the same rules. Keep `layout.yaml`
-in Git to share positions and annotations. Opening the map or loading
-new cards leaves that file unchanged. PlanJa saves the layout when you
-move a card, edit an annotation or use **Auto layout**.
-
 ## Add text and boxes to the map
 
 Unlock the layout if needed. Use the two icons beside the lock.
@@ -181,8 +154,9 @@ update that records what the team decided and who will follow up.
 ## Review earlier meetings
 
 If you use Git, commit `project.yaml`, `config.yaml`, `layout.yaml` and
-`status.md` together after each meeting. PlanJa saves card positions in
-`layout.yaml` when you move cards in the browser.
+`status.md` together after each meeting. Opening the map or loading new
+cards leaves `layout.yaml` unchanged. PlanJa saves the layout when you
+move a card, edit an annotation or use **Auto layout**.
 
 Once you have a commit, reload the map. Open **Live · Working files**
 and pick a meeting to see the plan and notes as they were. Select
