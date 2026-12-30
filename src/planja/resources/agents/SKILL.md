@@ -1,12 +1,27 @@
 ---
 name: planja
-description: Use when reviewing or editing PlanJa deliverables, dependencies, settings, meeting notes or map annotations.
+description: Use when preparing a pull request in a repository that uses PlanJa or when reviewing or editing PlanJa tasks, dependencies, settings, meeting notes or map annotations.
 ---
 
 # Edit a PlanJa project
 
-Read `project.yaml` and `config.yaml` together. Change only what the user
-requests. Preserve comments, formatting and schema headers.
+Read `project.yaml` and `config.yaml` together. Limit changes to the
+user's request and the tasks your work affects. Preserve comments,
+formatting and schema headers.
+
+## Keep the plan current in pull requests
+
+When a repository uses PlanJa, check `project.yaml` before opening or
+updating a pull request (PR).
+
+- If your work changes a task's status, update its `status` in the same
+  PR. Choose a status from `config.yaml` that reflects actual progress.
+- Update future tasks your work affects, including their descriptions
+  and dependencies. If you identify follow-up work, update the task that
+  covers it or add a new task if none exists.
+- Flag every task change for review in the PR description. Under
+  **PlanJa tasks to review**, list each task ID, what changed and why.
+  For status changes, include the previous and new status.
 
 ## Install the PlanJa CLI
 
@@ -36,8 +51,8 @@ Briefing:
   marked `required` in `config.yaml`. Match field names, types and options
   exactly.
 - Use one configured ID for `status` and a list of IDs for `badges`.
-  Omitted status uses `default_status`. Change status only on request.
-  Checked tasks and completed prerequisites do not change it.
+  Omitted status uses `default_status`. Checked tasks and completed
+  prerequisites do not automatically change the status.
 
 ## Connect deliverables
 
@@ -64,8 +79,9 @@ meeting notes. Git history and HTML snapshots are read-only.
 
 Run `planja validate` in the project folder. Check arrow directions against
 the request and report changes, errors and warnings. If `planja run` is
-stopped, run `planja schema` after changing IDs or settings. Never edit
-generated schemas by hand.
+stopped, run `planja schema` after changing IDs or settings unless Git
+tracks either schema. Leave the generated files in `.planja/` out of
+commits. Never edit them by hand.
 
 ## If you need more information
 

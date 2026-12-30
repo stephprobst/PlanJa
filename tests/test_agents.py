@@ -20,18 +20,21 @@ def test_init_empty_with_agents(tmp_path: Path) -> None:
     assert not (folder / COPILOT).exists()
     instructions = (folder / "AGENTS.md").read_text(encoding="utf-8")
     assert agents.SKILL.as_posix() in instructions
+    assert "pull request" in instructions
     assert "planja validate" in instructions
     assert "uv tool install planja" not in instructions
     skill = (folder / agents.SKILL).read_text(encoding="utf-8")
     _, header, body = skill.split("---", 2)
     metadata = YAML(typ="safe").load(header)
-    assert metadata["name"] == agents.SKILL.parent.name and metadata["description"]
+    assert metadata["name"] == agents.SKILL.parent.name
+    assert "pull request" in metadata["description"]
     for term in (
         "uv tool install planja",
         "planja --help",
         "project.yaml",
         "config.yaml",
         "depends_on",
+        "PlanJa tasks to review",
         "status.md",
         "_annotations",
     ):
@@ -48,7 +51,7 @@ def test_install_and_upgrade_preserve_project_files(
     assert runner.invoke(app, ["agents", "update"]).exit_code == 1
     Path("status.md").write_text("Notes")
     Path("layout.yaml").write_text("Review: [30, 20]")
-    plan = {path: path.read_bytes() for path in tmp_path.iterdir()}
+    plan = {path: path.read_bytes() for path in tmp_path.rglob("*") if path.is_file()}
 
     instructions = Path("AGENTS.md")
     prefix = b"# Team rules\r\n\r\nKeep this."

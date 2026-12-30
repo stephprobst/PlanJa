@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "planja"
-version = "0.3.0"
+version = "0.4.0"
 description = "Explore a local YAML project as an interactive dependency map"
 readme = "README.md"
 authors = [{ name = "Stephan Probst" }]

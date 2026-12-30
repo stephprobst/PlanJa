@@ -26,7 +26,7 @@ def project(tmp_path: Path) -> Path:
 
 
 def schema_for_card(directory: Path) -> dict[str, Any]:
-    schema = json.loads((directory / "project.schema.json").read_bytes())
+    schema = json.loads((directory / ".planja/project.schema.json").read_bytes())
     return schema["patternProperties"][ID_PATTERN]
 
 
@@ -34,9 +34,10 @@ def test_examples_and_suggestions(project: Path) -> None:
     directory = project.parent
     assert project.read_bytes() == (EXAMPLES / "project.yaml").read_bytes()
     assert (
-        json.loads((directory / "config.schema.json").read_bytes()) == config_schema()
+        json.loads((directory / ".planja/config.schema.json").read_bytes())
+        == config_schema()
     )
-    before = {p.name: p.read_bytes() for p in directory.iterdir()}
+    before = {p.name: p.read_bytes() for p in directory.rglob("*") if p.is_file()}
     plan = load_plan(directory)
     assert plan["diagnostics"] == []
     assert len(plan["cards"]) == len(plan["edges"]) == 6
@@ -70,8 +71,10 @@ def test_examples_and_suggestions(project: Path) -> None:
         assert re.fullmatch(future["pattern"], key)
     with pytest.raises(Invalid) as exc:
         initialize(directory, empty=True)
-    assert {d["file"] for d in exc.value.diagnostics} == set(before)
-    assert {p.name: p.read_bytes() for p in directory.iterdir()} == before
+    assert {d["file"] for d in exc.value.diagnostics} == set(before) - {".gitignore"}
+    assert {
+        p.name: p.read_bytes() for p in directory.rglob("*") if p.is_file()
+    } == before
 
 
 def test_empty_and_schema_refresh(tmp_path: Path) -> None:
@@ -248,9 +251,35 @@ def test_read_reports_file_check_error(
         read_yaml(project)
 
 
+def test_schema_folder_cannot_be_a_file(tmp_path: Path) -> None:
+    path = tmp_path / ".planja"
+    path.write_text("Keep")
+    with pytest.raises(Invalid, match="regular folder"):
+        initialize(tmp_path)
+    assert list(tmp_path.iterdir()) == [path]
+    assert path.read_text() == "Keep"
+
+
+def test_schema_folder_cannot_redirect_writes(tmp_path: Path) -> None:
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    folder = tmp_path / "plan"
+    folder.mkdir()
+    try:
+        (folder / ".planja").symlink_to(outside, target_is_directory=True)
+    except OSError:
+        pytest.skip("This system does not allow symlinks.")
+    with pytest.raises(Invalid, match="regular folder"):
+        initialize(folder)
+    with pytest.raises(Invalid, match="regular folder"):
+        refresh_schemas(folder, load_plan(EXAMPLES))
+    assert not list(outside.iterdir())
+    assert not (folder / ".gitignore").exists()
+
+
 def test_refresh_does_not_replace_user_files(project: Path) -> None:
     plan = load_plan(project.parent)
-    target = project.with_name("project.schema.json")
+    target = project.parent / ".planja/project.schema.json"
     target.write_text("{}")
     with pytest.raises(Invalid, match="project.schema.json"):
         refresh_schemas(project.parent, plan)
@@ -259,7 +288,7 @@ def test_refresh_does_not_replace_user_files(project: Path) -> None:
 
 def test_refresh_does_not_replace_symlinks(project: Path) -> None:
     plan = load_plan(project.parent)
-    target = project.with_name("project.schema.json")
+    target = project.parent / ".planja/project.schema.json"
     target.unlink()
     try:
         target.symlink_to(project)

@@ -3,6 +3,7 @@
 import json
 import re
 import stat
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -309,15 +310,43 @@ def read_status(directory: Path) -> str | None:
     return parse_status(read_optional(directory / "status.md"))
 
 
+def _schema_folder(directory: Path) -> Path:
+    folder = directory / ".planja"
+    if (
+        folder.is_symlink()
+        or folder.is_junction()
+        or (folder.exists() and not folder.is_dir())
+    ):
+        raise Invalid([problem(folder, "Use a regular folder for .planja.")])
+    return folder
+
+
 def _schemas(plan: dict[str, Any]) -> dict[str, bytes]:
     ids = [card["id"] for card in plan["cards"] if not card["placeholder"]]
     schema = project_schema(plan["config"], ids)
     return {
-        "config.schema.json": (PACKAGE / "config.schema.json").read_bytes(),
-        "project.schema.json": (
+        ".planja/config.schema.json": (PACKAGE / "config.schema.json").read_bytes(),
+        ".planja/project.schema.json": (
             json.dumps(schema, indent=2, ensure_ascii=False) + "\n"
         ).encode(),
     }
+
+
+def _ignore_schemas(path: Path) -> None:
+    original = read_optional(path)
+    data = original or b""
+    rules = data.removeprefix(b"\xef\xbb\xbf").splitlines()
+    if b"/.planja/" in rules or b".planja/" in rules:
+        return
+    newline = b"\r\n" if b"\r\n" in data else b"\n"
+    if data and not data.endswith(b"\n"):
+        data += newline
+
+    def check() -> None:
+        if read_optional(path) != original:
+            raise Invalid([problem(path, "The file changed. Try again.")])
+
+    replace_file(path, data + b"/.planja/" + newline, check)
 
 
 def initialize(directory: Path, empty: bool = False) -> None:
@@ -326,6 +355,7 @@ def initialize(directory: Path, empty: bool = False) -> None:
     if empty:
         project = project.splitlines()[0] + b"\n{}\n"
     plan = parse_plan(config, project)
+    folder = _schema_folder(directory)
     files = {"config.yaml": config, "project.yaml": project, **_schemas(plan)}
     conflicts = [
         problem(path, "This file already exists. Choose another directory.")
@@ -335,12 +365,21 @@ def initialize(directory: Path, empty: bool = False) -> None:
     if conflicts:
         raise Invalid(conflicts)
     directory.mkdir(parents=True, exist_ok=True)
+    _ignore_schemas(directory / ".gitignore")
+    folder.mkdir(exist_ok=True)
     for name, contents in files.items():
         with (directory / name).open("xb") as target:
             target.write(contents)
 
 
-def refresh_schemas(directory: Path, plan: dict[str, Any]) -> None:
+def refresh_schemas(
+    directory: Path,
+    plan: dict[str, Any],
+    *,
+    tracked: Callable[[list[str]], set[str]] | None = None,
+) -> set[str]:
+    """Return the names of stale schemas left alone during automatic refresh."""
+    folder = _schema_folder(directory)
     updates = {}
     for name, contents in _schemas(plan).items():
         path = directory / name
@@ -361,6 +400,11 @@ def refresh_schemas(directory: Path, plan: dict[str, Any]) -> None:
                         )
                     ]
                 )
-        updates[path] = contents
-    for path, contents in updates.items():
-        replace_file(path, contents)
+        updates[name] = contents
+    skipped = tracked(list(updates)) if tracked and updates else set()
+    if updates.keys() - skipped:
+        folder.mkdir(exist_ok=True)
+    for name, contents in updates.items():
+        if name not in skipped:
+            replace_file(directory / name, contents)
+    return skipped

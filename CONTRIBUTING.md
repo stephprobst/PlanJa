@@ -53,7 +53,7 @@ The wheel includes the browser interface and pins the Python dependencies.
 To install it, use the actual filename from `dist` in the following command.
 
 ```sh
-uv tool install ./dist/planja-0.3.0-py3-none-any.whl
+uv tool install ./dist/planja-0.4.0-py3-none-any.whl
 ```
 
 ## Run the checks

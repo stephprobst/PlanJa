@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=./project.schema.json
+# yaml-language-server: $schema=./.planja/project.schema.json
 Design:
   title: Approve the design
   description: Agree on the release scope.
