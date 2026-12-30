@@ -2,10 +2,10 @@ import dagre from '@dagrejs/dagre'
 import type { Viewport } from '@xyflow/react'
 
 export type Value = string | number | boolean
-export type Label = { label: string; color: string; completed?: boolean }
+export type Label = { label: string; color: string }
 export type Config = {
   card: { width: number; height: number }
-  statuses: Record<string, Label>
+  statuses: Record<string, Label & { background_color?: string; completed?: boolean }>
   badges: Record<string, Label>
   fields: Record<
     string,

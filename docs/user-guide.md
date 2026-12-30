@@ -80,6 +80,25 @@ Save the settings. In `project.yaml`, add `phase: Pilot` below
 **Launch phase** in the drawer. You can now filter by **Pilot**. Change
 `show_in` to `both` to show the phase on the card too.
 
+### Set a card background by status
+
+In `config.yaml`, add `background_color` to any entry under `statuses`.
+Use a quoted six-digit hex colour. The demo gives every card marked
+**Done** a light green background.
+
+```yaml
+  done:
+    label: Done
+    color: "#15803D"
+    background_color: "#DCFCE7"
+    completed: true
+```
+
+![The Done card is light green. The In progress card uses the theme’s white background.](status-background.png)
+
+`color` controls the status label. Omit `background_color` to use the
+theme’s card background.
+
 ### When to run `planja schema`
 
 Your editor uses two schema files to suggest fields, allowed values and

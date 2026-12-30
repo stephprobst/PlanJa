@@ -144,7 +144,7 @@ def _settings(doc: Document) -> Config:
                 "missing": "Add this setting.",
                 "extra_forbidden": "Remove this unknown setting.",
                 "string_pattern_mismatch": "Use a color like #2563EB."
-                if loc[-1:] == ("color",)
+                if loc and loc[-1] in ("color", "background_color")
                 else "Enter a nonblank name.",
             }.get(item["type"], item["msg"].removeprefix("Value error, "))
             errors.append(doc.issue(message, *loc))
