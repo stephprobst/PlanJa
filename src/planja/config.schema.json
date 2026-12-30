@@ -124,6 +124,11 @@
           "title": "Color",
           "type": "string"
         },
+        "background_color": {
+          "title": "Background Color",
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "type": "string"
+        },
         "completed": {
           "default": false,
           "title": "Completed",

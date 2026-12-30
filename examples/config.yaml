@@ -7,7 +7,7 @@ statuses:
   planned: {label: Planned, color: "#64748B"}
   active: {label: In progress, color: "#2563EB"}
   blocked: {label: Blocked, color: "#B45309"}
-  done: {label: Done, color: "#15803D", completed: true}
+  done: {label: Done, color: "#15803D", background_color: "#DCFCE7", completed: true}
 badges:
   external: {label: External review, color: "#B45309"}
   risk: {label: High risk, color: "#B91C1C"}

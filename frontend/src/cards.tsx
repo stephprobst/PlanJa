@@ -10,10 +10,31 @@ import './drawers.css'
 
 export type MapNode = Node<{ card: Card; config: Config }, 'card'>
 
+function rgb(color: string) {
+  return [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16))
+}
+
 function labelStyle(label: Label) {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(label.color.slice(i, i + 2), 16))
+  const [r, g, b] = rgb(label.color)
   const bright = 0.21 * r + 0.72 * g + 0.07 * b > 155
   return { '--ink': label.color, '--label': bright ? '#263449' : label.color } as CSSProperties
+}
+
+function cardStyle(backgroundColor: string): CSSProperties {
+  // Use relative luminance to pick the text palette independently of the map theme.
+  const [r, g, b] = rgb(backgroundColor).map((channel) => {
+    const c = channel / 255
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
+  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b
+  const light = luminance > 0.179
+  const style = { backgroundColor, colorScheme: light ? 'light' : 'dark' }
+  // Mid-tone backgrounds need more contrast than the usual muted labels provide.
+  if (luminance > 0.05 && luminance < 0.65) {
+    const ink = light ? 'black' : 'white'
+    return { ...style, '--text': ink, '--muted': ink, '--accent': ink } as CSSProperties
+  }
+  return style
 }
 
 export function Status({ card, config }: MapNode['data']) {
@@ -86,11 +107,15 @@ function Fields({ card, config, view }: MapNode['data'] & { view: 'card' | 'draw
 }
 
 export const MapCard = memo(function MapCard({ data }: NodeProps<MapNode>) {
-  const { card } = data
+  const { card, config } = data
+  const background = !card.placeholder && config.statuses[card.status].background_color
   return (
     <>
       <Handle type="target" position={Position.Left} />
-      <article className={card.placeholder ? 'missing-card' : ''}>
+      <article
+        className={card.placeholder ? 'missing-card' : ''}
+        style={background ? cardStyle(background) : undefined}
+      >
         <div className="flex items-center justify-between gap-2">
           <strong className="identifier truncate" title={card.id}>
             {card.id}

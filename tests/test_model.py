@@ -48,7 +48,9 @@ def test_examples_and_suggestions(project: Path) -> None:
     assert migration["fields"]["rollback_ready"] is False
     assert "**production**" in review["description"]
     assert not plan["config"]["statuses"]["active"]["completed"]
+    assert "background_color" not in plan["config"]["statuses"]["active"]
     assert plan["config"]["statuses"]["done"]["completed"]
+    assert plan["config"]["statuses"]["done"]["background_color"] == "#DCFCE7"
     assert list(plan["config"]["fields"]) == [
         "owner",
         "team",
@@ -161,6 +163,9 @@ def test_bad_deliverable(project: Path, change: str) -> None:
         ("height: 160", "height: true"),
         ("default_status: planned", "default_status: new"),
         ("#64748B", "red"),
+        ('"#DCFCE7"', '"#abc"'),
+        ('"#DCFCE7"', "null"),
+        ("label: High risk", 'label: High risk, background_color: "#DCFCE7"'),
         ("label: Done", "label: '  '"),
         ("[Platform, Operations]", "[Platform, true]"),
         ("owner:", "title:"),

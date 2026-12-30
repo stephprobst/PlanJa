@@ -66,3 +66,11 @@ Run `planja validate` in the project folder. Check arrow directions against
 the request and report changes, errors and warnings. If `planja run` is
 stopped, run `planja schema` after changing IDs or settings. Never edit
 generated schemas by hand.
+
+## If you need more information
+
+Do not open these links by default. Open the
+[PlanJa user guide](https://github.com/stephprobst/PlanJa/blob/main/docs/user-guide.md)
+or the [GitHub repository](https://github.com/stephprobst/PlanJa)
+only if you need information that these instructions and the project
+files do not provide.
