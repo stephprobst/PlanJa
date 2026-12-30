@@ -8,6 +8,13 @@ description: Use when reviewing or editing PlanJa deliverables, dependencies, se
 Read `project.yaml` and `config.yaml` together. Change only what the user
 requests. Preserve comments, formatting and schema headers.
 
+## Install the PlanJa CLI
+
+PlanJa requires Python 3.12 or later. If the `planja` command is missing,
+run `uv tool install planja` and check the installation with `planja --help`.
+If the shell still cannot find `planja`, run `uv tool dir --bin` and
+use the `planja` executable in that directory.
+
 ## Add or edit a deliverable
 
 Each top-level key in `project.yaml` is a unique ID. Replace `{}` with the

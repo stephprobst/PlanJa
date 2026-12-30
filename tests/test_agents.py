@@ -21,11 +21,14 @@ def test_init_empty_with_agents(tmp_path: Path) -> None:
     instructions = (folder / "AGENTS.md").read_text(encoding="utf-8")
     assert agents.SKILL.as_posix() in instructions
     assert "planja validate" in instructions
+    assert "uv tool install planja" not in instructions
     skill = (folder / agents.SKILL).read_text(encoding="utf-8")
     _, header, body = skill.split("---", 2)
     metadata = YAML(typ="safe").load(header)
     assert metadata["name"] == agents.SKILL.parent.name and metadata["description"]
     for term in (
+        "uv tool install planja",
+        "planja --help",
         "project.yaml",
         "config.yaml",
         "depends_on",
