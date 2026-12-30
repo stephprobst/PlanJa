@@ -75,10 +75,14 @@ To filter work by launch phase, define a custom field. In
     show_in: drawer
 ```
 
-Save the settings. In `project.yaml`, add `phase: Pilot` below
+Save `config.yaml`. In `project.yaml`, add `phase: Pilot` below
 `owner: Dana` at the same indentation. Save and click the briefing to see
-**Launch phase** in the drawer. You can now filter by **Pilot**. Change
+**Launch phase** in the drawer. You can now filter by **Pilot**. Set
 `show_in` to `both` to show the phase on the card too.
+
+In VS Code, press **Ctrl+Space** after `phase: ` to see the available
+options. If you edited the settings while PlanJa was stopped, run
+`planja schema demo` to refresh the suggestions.
 
 ### Set a card background by status
 
@@ -99,21 +103,6 @@ Use a quoted six-digit hex colour. The demo gives every card marked
 `color` controls the status label. Omit `background_color` to use the
 theme’s card background.
 
-### When to run `planja schema`
-
-Your editor uses two schema files to suggest fields, allowed values and
-card IDs. `planja init` creates them in `.planja/` and adds that folder
-to `.gitignore`. Commit `.gitignore` with your plan.
-
-You can safely delete `.planja/`. When you open the map, `planja run`
-recreates missing schemas. It updates them when you save valid changes
-to `project.yaml` or `config.yaml`.
-
-If you add `phase` while PlanJa is stopped, save `config.yaml` and run
-`planja schema demo` from the folder that contains `demo`. This refreshes
-suggestions without opening the map. In VS Code, press **Ctrl+Space**
-after `phase: ` in `project.yaml` to see `Pilot` and `Rollout`.
-
 ## Add text and boxes to the map
 
 Unlock the layout if needed. Use the two icons beside the lock.
@@ -130,10 +119,9 @@ adjust the font size or line width, or delete it. To delete the selection,
 press **Delete** or click the bin. Click **Undo** to restore it before
 you or someone else changes the layout again.
 
-PlanJa saves annotations under `_annotations` in `layout.yaml`. The `x` and
-`y` coordinates mark the top left corner. **Auto layout** moves only cards.
-Annotations stay visible when you filter cards and appear in both PNG
-and HTML exports. Check them before sharing a filtered map.
+**Auto layout** moves only cards. Annotations stay visible when you
+filter cards and appear in PNG and HTML exports. Check them before
+sharing a filtered map.
 
 ![A box around three release checks and a handwritten reminder beside it](annotations.png)
 
@@ -156,9 +144,7 @@ update that records what the team decided and who will follow up.
 ## Review earlier meetings
 
 If you use Git, commit `project.yaml`, `config.yaml`, `layout.yaml` and
-`status.md` together after each meeting. Opening the map or loading new
-cards leaves `layout.yaml` unchanged. PlanJa saves the layout when you
-move a card, edit an annotation or use **Auto layout**.
+`status.md` together after each meeting.
 
 Once you have a commit, reload the map. Open **Live · Working files**
 and pick a meeting to see the plan and notes as they were. Select

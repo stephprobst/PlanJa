@@ -74,7 +74,7 @@ def init(
     ] = False,
     copilot: Copilot = False,
 ) -> None:
-    """Create a project and add the .planja/ folder to .gitignore."""
+    """Create a project with example deliverables or an empty plan."""
     with _explain_errors():
         edits = prepare_agents(directory, copilot=copilot) if agents or copilot else []
         initialize(directory, empty)
@@ -120,12 +120,12 @@ def validate(directory: Directory = Path(".")) -> None:
 
 @app.command()
 def schema(directory: Directory = Path(".")) -> None:
-    """Refresh the editor schemas in .planja/."""
+    """Refresh editor suggestions without opening the map."""
     with _explain_errors():
         plan = load_plan(directory)
         _report(plan["diagnostics"])
         refresh_schemas(directory, plan)
-        typer.echo("Updated both schemas.")
+        typer.echo("Updated editor suggestions.")
 
 
 def _open_when_ready(server: uvicorn.Server, url: str, no_browser: bool) -> None:
