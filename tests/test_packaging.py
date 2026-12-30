@@ -32,10 +32,15 @@ def test_package_contents(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
         "planja/resources/agents/AGENTS.md",
         "planja/resources/agents/SKILL.md",
         "planja/static/index.html",
+        "planja/static/standalone.html",
         "planja/static/assets/index-example.js",
         "planja/static/assets/index-example.css",
     }
-    source = {"src/" + name for name in app} | examples | {"frontend/src/map.tsx"}
+    source = (
+        {"src/" + name for name in app}
+        | examples
+        | {"frontend/src/map.tsx", "frontend/build.mjs"}
+    )
     private = {
         ".env",
         ".coverage",

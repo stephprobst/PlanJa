@@ -11,7 +11,7 @@ export function useProject(standalone?: Plan) {
   const [snapshot, setSnapshot] = useState<Snapshot | undefined>(standalone)
   const timeline = useHistory(standalone ? undefined : snapshot?.project)
   const paused = !!timeline.current
-  const [positions, setPositions] = useState<Layout>(standalone?.layout ?? {})
+  const [positions, setPositions] = useState<Layout>(() => standalone ? place(standalone) : {})
   const [connection, setConnection] = useState('')
   const [failure, setFailure] = useState('')
   const [undo, setUndo] = useState<Undo>()

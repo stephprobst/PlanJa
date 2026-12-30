@@ -69,4 +69,7 @@ Open `demo/project.yaml` in your editor. Find `Release` and change
 Save the file and watch the arrow from **Rehearse migration** disappear.
 Press **Ctrl+C** in the terminal to stop PlanJa.
 
+Run `planja export demo --output plan.html` to share a read-only map.
+The file includes all cards, annotations and any notes in `status.md`.
+
 To [work with a coding agent](https://github.com/stephprobst/PlanJa/blob/main/docs/user-guide.md#work-with-a-coding-agent), run `planja agents install demo`.

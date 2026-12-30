@@ -13,6 +13,7 @@ import typer
 import uvicorn
 
 from .agents import prepare_agents
+from .export import export_html
 from .layout import read_layout
 from .model import Invalid, initialize, load_plan, problem, read_status, refresh_schemas
 from .server import HOST, PORT, STATIC, create_app
@@ -116,6 +117,19 @@ def validate(directory: Directory = Path(".")) -> None:
         read_layout(directory / "layout.yaml")
         read_status(directory)
         typer.echo("No errors found.")
+
+
+@app.command()
+def export(
+    output: Annotated[
+        Path, typer.Option("--output", "-o", help="HTML file to create or replace.")
+    ],
+    directory: Directory = Path("."),
+) -> None:
+    """Save a standalone HTML map with all cards, annotations and project status."""
+    with _explain_errors():
+        _report(export_html(directory, output))
+        typer.echo(f"Saved the map to {output}.")
 
 
 @app.command()
