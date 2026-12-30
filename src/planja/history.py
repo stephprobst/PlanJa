@@ -55,6 +55,16 @@ class History:
         except (OSError, subprocess.SubprocessError) as error:
             raise Unavailable("Git could not read this version locally.") from error
 
+    def tracked_files(self, names: list[str]) -> set[str]:
+        """Check the index, including staged files and local deletions."""
+        # A worktree can have a .git file instead of a directory.
+        markers = (p / ".git" for p in (self.directory, *self.directory.parents))
+        if not any(p.is_file() or (p / "HEAD").is_file() for p in markers):
+            return set()
+        files = self._git("-c", "core.fsmonitor=false", "ls-files", "-z", "--", *names)
+        tracked = files.split(b"\0")
+        return {name for name in names if name.encode() in tracked}
+
     def commits(self) -> list[dict[str, str]]:
         try:
             log = self._git(

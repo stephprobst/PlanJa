@@ -38,6 +38,7 @@ class Project:
 
     def __init__(self, directory: Path) -> None:
         self.directory = directory.resolve()
+        self.history = History(self.directory)
         self.key = hashlib.sha256(bytes(self.directory)).hexdigest()
         self.path = self.directory / "layout.yaml"
         self.plan: dict = {"config": None, "cards": [], "edges": []}
@@ -62,7 +63,21 @@ class Project:
                 self.retry_files.update(PLAN_FILES)
             return
         try:
-            refresh_schemas(self.directory, self.plan)
+            skipped = refresh_schemas(
+                self.directory, self.plan, tracked=self.history.tracked_files
+            )
+            for name in sorted(skipped):
+                issue = problem(
+                    self.directory / name,
+                    "Git tracks this schema. Run 'planja schema' to update it manually.",
+                )
+                self.plan_issues.append({**issue, "severity": "warning"})
+        except Unavailable:
+            issue = problem(
+                Path("schemas"),
+                "Could not check which schemas Git tracks. Run 'planja schema' to update them manually.",
+            )
+            self.plan_issues.append({**issue, "severity": "warning"})
         except Invalid as exc:
             self.plan_issues.extend(exc.diagnostics)
         except OSError as exc:
@@ -150,7 +165,7 @@ def create_app(
         raise ValueError("A session token is required.")
     authorization = f"Bearer {token}".encode("ascii")
     project = Project(directory)
-    history = History(project.directory)
+    history = project.history
     updated = asyncio.Event()
     suffix = "" if port == 80 else f":{port}"
     hosts = {HOST + suffix, "localhost" + suffix}

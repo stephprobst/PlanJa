@@ -70,7 +70,7 @@ def test_examples_and_suggestions(project: Path) -> None:
         assert re.fullmatch(future["pattern"], key)
     with pytest.raises(Invalid) as exc:
         initialize(directory, empty=True)
-    assert {d["file"] for d in exc.value.diagnostics} == set(before)
+    assert {d["file"] for d in exc.value.diagnostics} == set(before) - {".gitignore"}
     assert {p.name: p.read_bytes() for p in directory.iterdir()} == before
 
 

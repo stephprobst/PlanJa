@@ -15,17 +15,38 @@ def test_commands_default_to_current_folder(
     monkeypatch.chdir(tmp_path)
     assert runner.invoke(app, ["--help"]).exit_code == 0
     assert runner.invoke(app, ["init"]).exit_code == 0
-    assert len(list(tmp_path.iterdir())) == 4
+    assert (tmp_path / ".gitignore").read_text().splitlines() == [
+        "/config.schema.json",
+        "/project.schema.json",
+    ]
     before = {path: path.stat().st_mtime_ns for path in tmp_path.iterdir()}
     result = runner.invoke(app, ["init"])
     assert result.exit_code == 1
-    assert all(path.name in result.output for path in before)
+    assert all(
+        path.name in result.output for path in before if path.name != ".gitignore"
+    )
     assert runner.invoke(app, ["validate"]).exit_code == 0
     assert {path: path.stat().st_mtime_ns for path in tmp_path.iterdir()} == before
     schema = tmp_path / "project.schema.json"
     schema.unlink()
     assert runner.invoke(app, ["schema"]).exit_code == 0
     assert schema.exists()
+
+
+def test_init_preserves_existing_ignore_rules(tmp_path: Path) -> None:
+    ignore = tmp_path / ".gitignore"
+    original = b"# Local files\r\nconfig.schema.json\r\n*.tmp"
+    ignore.write_bytes(original)
+    assert runner.invoke(app, ["init", "--empty", str(tmp_path)]).exit_code == 0
+    assert ignore.read_bytes() == original + b"\r\n/project.schema.json\r\n"
+
+
+def test_init_checks_conflicts_before_changing_ignore_rules(tmp_path: Path) -> None:
+    ignore = tmp_path / ".gitignore"
+    ignore.write_bytes(b"*.tmp")
+    (tmp_path / "project.yaml").write_text("{}")
+    assert runner.invoke(app, ["init", str(tmp_path)]).exit_code == 1
+    assert ignore.read_bytes() == b"*.tmp"
 
 
 def test_validation_distinguishes_warnings_from_errors(tmp_path: Path) -> None:

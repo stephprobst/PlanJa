@@ -74,7 +74,7 @@ def init(
     ] = False,
     copilot: Copilot = False,
 ) -> None:
-    """Create the project, settings and editor schemas."""
+    """Create a project and add its editor schemas to .gitignore."""
     with _explain_errors():
         edits = prepare_agents(directory, copilot=copilot) if agents or copilot else []
         initialize(directory, empty)

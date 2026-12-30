@@ -15,7 +15,7 @@ import pytest
 import uvicorn
 
 from planja.history import History
-from planja.model import initialize
+from planja.model import initialize, load_plan, refresh_schemas
 from planja.server import HOST, WATCHED, Project, create_app
 
 
@@ -354,6 +354,83 @@ def commit(path: Path, message: str) -> str:
     git(path, "add", ".")
     git(path, "commit", "-qm", message)
     return git(path, "rev-parse", "HEAD")
+
+
+def test_open_and_reload_keep_git_clean(tmp_path: Path) -> None:
+    git(tmp_path, "init", "-q")
+    folder = tmp_path / "plan"
+    initialize(folder)
+    layout = folder / "layout.yaml"
+    layout.write_bytes(
+        b"api: [20, 40]  # Keep this position\n_annotations:\n"
+        b"- {type: text, x: 8, y: 2, color: '#556677', font_size: 24, text: Review}\n"
+    )
+    commit(tmp_path, "First plan")
+    assert set(git(folder, "ls-files").splitlines()) == {
+        ".gitignore",
+        "config.yaml",
+        "project.yaml",
+        "layout.yaml",
+    }
+    # A fresh clone has neither schema.
+    config = folder / "config.schema.json"
+    project = folder / "project.schema.json"
+    config.unlink()
+    project.unlink()
+    state = Project(folder)
+    state.refresh(WATCHED)
+    assert state.snapshot()["annotations"][0]["text"] == "Review"
+    assert config.exists() and project.exists()
+    assert git(tmp_path, "status", "--porcelain") == ""
+
+    plan = folder / "project.yaml"
+    plan.write_text(
+        plan.read_text() + "\nNew: {title: New, description: Test, owner: Bea}\n"
+    )
+    commit(tmp_path, "Add a task")
+    state.refresh({"project.yaml"})
+    assert '"New"' in project.read_text()
+    assert state.snapshot()["layout"] == {"API": (20, 40)}
+    assert git(tmp_path, "status", "--porcelain") == ""
+
+
+def test_automatic_refresh_skips_only_tracked_schemas(tmp_path: Path) -> None:
+    git(tmp_path, "init", "-q")
+    folder = tmp_path / "plan"
+    initialize(folder)
+    project = folder / "project.schema.json"
+    config = folder / "config.schema.json"
+    git(folder, "add", "-f", project.name)
+    (folder / "project.yaml").write_text("{}")
+    commit(tmp_path, "Plan with an outdated tracked schema")
+    config.unlink()
+    state = Project(folder)
+    state.refresh(WATCHED)
+    (issue,) = state.snapshot()["diagnostics"]
+    assert issue["file"] == project.name and issue["severity"] == "warning"
+    assert config.exists()
+    assert git(tmp_path, "status", "--porcelain") == ""
+    assert not (folder / "layout.yaml").exists()
+
+    project.unlink()
+    state.refresh({"project.yaml"})
+    assert not project.exists()
+    refresh_schemas(folder, load_plan(folder))
+    assert project.exists() and '"Design"' not in project.read_text()
+
+
+def test_missing_git_preserves_schemas_in_repo(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    git(tmp_path, "init", "-q")
+    initialize(tmp_path)
+    (tmp_path / "project.yaml").write_text("{}")
+    monkeypatch.setenv("PATH", "")
+    state = Project(tmp_path)
+    state.refresh(WATCHED)
+    assert state.snapshot()["config"]
+    assert "Git" in state.snapshot()["diagnostics"][0]["message"]
+    assert '"Design"' in (tmp_path / "project.schema.json").read_text()
 
 
 def test_history_is_read_only(client: httpx.Client, tmp_path: Path) -> None:

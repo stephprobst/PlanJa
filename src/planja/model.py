@@ -3,6 +3,7 @@
 import json
 import re
 import stat
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -320,13 +321,35 @@ def _schemas(plan: dict[str, Any]) -> dict[str, bytes]:
     }
 
 
+def _ignore_schemas(path: Path, schemas: dict[str, bytes]) -> None:
+    original = read_optional(path)
+    data = original or b""
+    rules = data.removeprefix(b"\xef\xbb\xbf").splitlines()
+    newline = b"\r\n" if b"\r\n" in data else b"\n"
+    for name in schemas:
+        rule = name.encode()
+        if rule in rules or b"/" + rule in rules:
+            continue
+        if data and not data.endswith(b"\n"):
+            data += newline
+        data += b"/" + rule + newline
+
+    def check() -> None:
+        if read_optional(path) != original:
+            raise Invalid([problem(path, "The file changed. Try again.")])
+
+    if data != original:
+        replace_file(path, data, check)
+
+
 def initialize(directory: Path, empty: bool = False) -> None:
     config = (EXAMPLES / "config.yaml").read_bytes()
     project = (EXAMPLES / "project.yaml").read_bytes()
     if empty:
         project = project.splitlines()[0] + b"\n{}\n"
     plan = parse_plan(config, project)
-    files = {"config.yaml": config, "project.yaml": project, **_schemas(plan)}
+    schemas = _schemas(plan)
+    files = {"config.yaml": config, "project.yaml": project, **schemas}
     conflicts = [
         problem(path, "This file already exists. Choose another directory.")
         for name in files
@@ -335,12 +358,19 @@ def initialize(directory: Path, empty: bool = False) -> None:
     if conflicts:
         raise Invalid(conflicts)
     directory.mkdir(parents=True, exist_ok=True)
+    _ignore_schemas(directory / ".gitignore", schemas)
     for name, contents in files.items():
         with (directory / name).open("xb") as target:
             target.write(contents)
 
 
-def refresh_schemas(directory: Path, plan: dict[str, Any]) -> None:
+def refresh_schemas(
+    directory: Path,
+    plan: dict[str, Any],
+    *,
+    tracked: Callable[[list[str]], set[str]] | None = None,
+) -> set[str]:
+    """Return the names of stale schemas left alone during automatic refresh."""
     updates = {}
     for name, contents in _schemas(plan).items():
         path = directory / name
@@ -362,5 +392,8 @@ def refresh_schemas(directory: Path, plan: dict[str, Any]) -> None:
                     ]
                 )
         updates[path] = contents
+    skipped = tracked([path.name for path in updates]) if tracked and updates else set()
     for path, contents in updates.items():
-        replace_file(path, contents)
+        if path.name not in skipped:
+            replace_file(path, contents)
+    return skipped
