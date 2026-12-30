@@ -87,7 +87,7 @@ def test_save_keeps_layout_comments(tmp_path: Path) -> None:
 def test_replacements_keep_permissions(tmp_path: Path) -> None:
     initialize(tmp_path)
     path = tmp_path / "layout.yaml"
-    schema = tmp_path / "project.schema.json"
+    schema = tmp_path / ".planja/project.schema.json"
     path.write_text("A: [1, 2]")
     path.chmod(0o664)
     schema.chmod(0o640)

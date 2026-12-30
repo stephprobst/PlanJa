@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=./config.schema.json
+# yaml-language-server: $schema=./.planja/config.schema.json
 card:
   width: 280
   height: 160

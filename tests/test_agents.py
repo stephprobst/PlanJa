@@ -48,7 +48,7 @@ def test_install_and_upgrade_preserve_project_files(
     assert runner.invoke(app, ["agents", "update"]).exit_code == 1
     Path("status.md").write_text("Notes")
     Path("layout.yaml").write_text("Review: [30, 20]")
-    plan = {path: path.read_bytes() for path in tmp_path.iterdir()}
+    plan = {path: path.read_bytes() for path in tmp_path.rglob("*") if path.is_file()}
 
     instructions = Path("AGENTS.md")
     prefix = b"# Team rules\r\n\r\nKeep this."

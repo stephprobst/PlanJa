@@ -65,8 +65,8 @@ meeting notes. Git history and HTML snapshots are read-only.
 Run `planja validate` in the project folder. Check arrow directions against
 the request and report changes, errors and warnings. If `planja run` is
 stopped, run `planja schema` after changing IDs or settings unless Git
-tracks either schema. Never edit generated schemas by hand or include
-them in commits.
+tracks either schema. Leave the generated files in `.planja/` out of
+commits. Never edit them by hand.
 
 ## If you need more information
 

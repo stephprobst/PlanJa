@@ -102,10 +102,12 @@ theme’s card background.
 ### When to run `planja schema`
 
 Your editor uses two schema files to suggest fields, allowed values and
-card IDs. `planja init` creates these files and adds them to the plan
-folder's `.gitignore`. Commit that file with your plan. After you clone
-the repository, `planja run` creates the schemas again. It updates them
-when you save valid changes to `project.yaml` or `config.yaml`.
+card IDs. `planja init` creates them in `.planja/` and adds that folder
+to `.gitignore`. Commit `.gitignore` with your plan.
+
+You can safely delete `.planja/`. When you open the map, `planja run`
+recreates missing schemas. It updates them when you save valid changes
+to `project.yaml` or `config.yaml`.
 
 If you add `phase` while PlanJa is stopped, save `config.yaml` and run
 `planja schema demo` from the folder that contains `demo`. This refreshes

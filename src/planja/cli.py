@@ -74,7 +74,7 @@ def init(
     ] = False,
     copilot: Copilot = False,
 ) -> None:
-    """Create a project and add its editor schemas to .gitignore."""
+    """Create a project and add the .planja/ folder to .gitignore."""
     with _explain_errors():
         edits = prepare_agents(directory, copilot=copilot) if agents or copilot else []
         initialize(directory, empty)
@@ -120,7 +120,7 @@ def validate(directory: Directory = Path(".")) -> None:
 
 @app.command()
 def schema(directory: Directory = Path(".")) -> None:
-    """Refresh local editor suggestions."""
+    """Refresh the editor schemas in .planja/."""
     with _explain_errors():
         plan = load_plan(directory)
         _report(plan["diagnostics"])

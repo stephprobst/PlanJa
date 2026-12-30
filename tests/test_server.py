@@ -234,7 +234,7 @@ def test_live_reload_and_recovery(client: httpx.Client, tmp_path: Path) -> None:
         valid = client.get("/api/snapshot").json()
         assert valid["cards"][-1]["id"] == "Check"
         assert not valid["diagnostics"]
-        assert '"Check"' in (tmp_path / "project.schema.json").read_text()
+        assert '"Check"' in (tmp_path / ".planja/project.schema.json").read_text()
         (tmp_path / "layout.yaml").write_text("API: [2,3]")
         assert next(events)
         assert client.get("/api/snapshot").json()["layout"] == {"API": [2, 3]}
@@ -373,10 +373,9 @@ def test_open_and_reload_keep_git_clean(tmp_path: Path) -> None:
         "layout.yaml",
     }
     # A fresh clone has neither schema.
-    config = folder / "config.schema.json"
-    project = folder / "project.schema.json"
-    config.unlink()
-    project.unlink()
+    config = folder / ".planja/config.schema.json"
+    project = folder / ".planja/project.schema.json"
+    shutil.rmtree(folder / ".planja")
     state = Project(folder)
     state.refresh(WATCHED)
     assert state.snapshot()["annotations"][0]["text"] == "Review"
@@ -398,9 +397,9 @@ def test_automatic_refresh_skips_only_tracked_schemas(tmp_path: Path) -> None:
     git(tmp_path, "init", "-q")
     folder = tmp_path / "plan"
     initialize(folder)
-    project = folder / "project.schema.json"
-    config = folder / "config.schema.json"
-    git(folder, "add", "-f", project.name)
+    project = folder / ".planja/project.schema.json"
+    config = folder / ".planja/config.schema.json"
+    git(folder, "add", "-f", ".planja/project.schema.json")
     (folder / "project.yaml").write_text("{}")
     commit(tmp_path, "Plan with an outdated tracked schema")
     config.unlink()
@@ -430,7 +429,7 @@ def test_missing_git_preserves_schemas_in_repo(
     state.refresh(WATCHED)
     assert state.snapshot()["config"]
     assert "Git" in state.snapshot()["diagnostics"][0]["message"]
-    assert '"Design"' in (tmp_path / "project.schema.json").read_text()
+    assert '"Design"' in (tmp_path / ".planja/project.schema.json").read_text()
 
 
 def test_history_is_read_only(client: httpx.Client, tmp_path: Path) -> None:
@@ -450,7 +449,12 @@ def test_history_is_read_only(client: httpx.Client, tmp_path: Path) -> None:
     (tmp_path / "status.md").write_text("Unsaved")
 
     def live_files() -> dict:
-        return {p.name: p.read_bytes() for p in tmp_path.iterdir() if p.is_file()}
+        return {
+            p: p.read_bytes()
+            for folder in (tmp_path, tmp_path / ".planja")
+            for p in folder.iterdir()
+            if p.is_file()
+        }
 
     # Wait for the live watcher to finish updating the current editor schema.
     deadline = time.monotonic() + 5

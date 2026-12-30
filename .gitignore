@@ -225,5 +225,4 @@ __marimo__/
 .cache/
 node_modules/
 /src/planja/static/
-/examples/config.schema.json
-/examples/project.schema.json
+.planja/
