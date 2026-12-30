@@ -24,6 +24,20 @@ Select a card to trace those connections in either direction.
 - **Time travel via Git.** Step through commits to see the map and meeting notes as they were, without changing your working files.
 - **Share a snapshot.** Export a PNG or send an interactive, read-only HTML file that opens in a browser.
 
+## One pull request. The whole picture.
+
+Your coding agent can update the project plan alongside the code.
+You keep control through code reviews and PlanJa’s interactive map.
+
+![An agent marks the search API as done in the same pull request as the code. PlanJa shows that the search interface and API docs depend on it.](https://raw.githubusercontent.com/stephprobst/PlanJa/main/docs/agent-planning.png)
+
+- **No extra permissions.** Your agent already has access to the repository.
+- **No hidden changes.** Review updates to the code and the plan in the same pull request.
+- **Easy rollback.** Undo planning mistakes with Git.
+- **A plan you can trust.** Check that the plan matches the code before you merge.
+
+[Get started with a coding agent →](https://github.com/stephprobst/PlanJa/blob/main/docs/user-guide.md#work-with-a-coding-agent)
+
 ## Weekly status meetings
 
 Keep meeting notes in `status.md` beside your plan.
