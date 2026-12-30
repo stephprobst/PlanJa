@@ -297,6 +297,9 @@ main:has(.drawer) .legend {
   overflow: hidden;
   --xy-minimap-mask-background-color: #8394af38;
 }
+.react-flow__node-card {
+  border-radius: 14px;
+}
 .react-flow__node article {
   width: 100%;
   height: 100%;
@@ -304,7 +307,7 @@ main:has(.drawer) .legend {
   color: var(--text);
   padding: 14px 17px;
   border: 1.5px solid var(--border);
-  border-radius: 14px;
+  border-radius: inherit;
   box-shadow:
     0 2px 4px #17284b0b,
     0 6px 16px #17284b0a;
@@ -396,15 +399,15 @@ article .badges {
   border: 2px solid var(--surface);
   background: var(--line);
 }
-.react-flow__node.focused article,
-.react-flow__node:focus-visible article {
-  outline: 2.5px solid var(--accent);
-}
-.react-flow__node:is(.incoming, .outgoing) article {
+/* Draw outlines on the node so they follow the map theme even on coloured cards. */
+.react-flow__node-card:is(.incoming, .outgoing) {
   outline: 2.5px solid var(--incoming);
 }
-.react-flow__node.outgoing article {
+.react-flow__node-card.outgoing {
   outline-color: var(--outgoing);
+}
+.react-flow__node-card:is(.focused, :focus-visible) {
+  outline: 2.5px solid var(--accent);
 }
 .faded {
   opacity: 0.27;
