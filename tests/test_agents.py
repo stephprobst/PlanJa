@@ -25,6 +25,9 @@ def test_init_empty_with_agents(tmp_path: Path) -> None:
     _, header, body = skill.split("---", 2)
     metadata = YAML(typ="safe").load(header)
     assert metadata["name"] == agents.SKILL.parent.name and metadata["description"]
+    for guidance in (instructions, body):
+        assert "uv tool install planja" in guidance
+        assert "planja --help" in guidance
     for term in (
         "project.yaml",
         "config.yaml",
