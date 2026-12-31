@@ -3,17 +3,19 @@ site_name = "PlanJa"
 site_url = "https://stephprobst.github.io/PlanJa/"
 site_description = "Project Planning as Code. Write your plan in YAML, explore dependencies and review your coding agents’ updates alongside your code."
 repo_url = "https://github.com/stephprobst/PlanJa"
+extra_css = ["stylesheets/planja.css"]
+not_in_nav = "third-party.md"
 nav = [
   { "Home" = "index.md" },
   { "Getting started" = "getting-started.md" },
   { "User guide" = "user-guide.md" },
   { "Configuration" = "configuration.md" },
-  { "Roadmap" = "roadmap.md" },
   { "Contributing" = "contributing.md" },
-  { "Third-party notices" = "third-party.md" },
+  { "Roadmap" = "roadmap.md" },
 ]
 
 [project.theme]
+custom_dir = "overrides"
 font = false
 logo = "planja.svg"
 favicon = "planja.svg"
@@ -22,6 +24,7 @@ features = ["content.code.copy", "navigation.footer", "search.highlight"]
 
 [project.markdown_extensions]
 attr_list = {}
+md_in_html = {}
 toc = {}
 pymdownx.highlight = {}
 pymdownx.superfences = {}
