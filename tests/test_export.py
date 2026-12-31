@@ -1,6 +1,7 @@
 """Check the exact data that leaves the project in a standalone map."""
 
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -87,6 +88,42 @@ def test_invalid_input_keeps_previous_export(
     result = runner.invoke(app, ["export", str(tmp_path), "-o", str(output)])
     assert result.exit_code == 1 and name in result.output
     assert output.read_text() == "previous"
+
+
+def export_link(target: Path) -> Path:
+    link = target.with_name("plan.html")
+    try:
+        link.symlink_to(target.name)
+    except OSError:
+        pytest.skip("This system does not allow symlinks.")
+    return link
+
+
+def test_export_updates_symlink_target_and_keeps_permissions(tmp_path: Path) -> None:
+    initialize(tmp_path)
+    target = tmp_path / "private.html"
+    target.write_text("old")
+    target.chmod(0o600)
+    link = export_link(target)
+
+    result = runner.invoke(app, ["export", str(tmp_path), "-o", str(link)])
+    assert result.exit_code == 0
+    assert link.is_symlink()
+    assert snapshot(target.read_text(encoding="utf-8"))["plan"]["cards"]
+    if os.name == "posix":
+        assert target.stat().st_mode & 0o777 == 0o600
+
+
+def test_export_rejects_html_link_to_project_yaml(tmp_path: Path) -> None:
+    initialize(tmp_path)
+    target = tmp_path / "project.yaml"
+    before = target.read_bytes()
+    link = export_link(target)
+
+    result = runner.invoke(app, ["export", str(tmp_path), "-o", str(link)])
+    assert result.exit_code == 1 and "project.yaml" in result.output
+    assert link.is_symlink()
+    assert target.read_bytes() == before
 
 
 def test_export_checks_output_and_viewer(

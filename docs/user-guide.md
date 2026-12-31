@@ -159,8 +159,11 @@ out the notes, use **Export → Standalone HTML** in the browser.
 
 Omit `demo` to export the current folder. Use `--output` or `-o` to choose
 a file ending in `.html` or `.htm`. The command replaces that file if it
-exists. Opening the copy fills in any missing card positions without
-changing the project.
+exists. If you specify a symbolic link, PlanJa checks the target's extension
+and updates the target. The link stays in place.
+
+Opening the copy fills in any missing card positions without changing
+the project.
 
 ## Review earlier meetings
 

@@ -64,6 +64,8 @@ def _snapshot(directory: Path, plan: dict) -> dict:
 
 
 def export_html(directory: Path, output: Path) -> list[dict]:
+    # Validate and replace the link target so we keep its permissions.
+    output = output.resolve()
     if output.suffix.lower() not in {".html", ".htm"}:
         raise Invalid(
             [problem(output, "Choose an output file ending in .html or .htm.")]
