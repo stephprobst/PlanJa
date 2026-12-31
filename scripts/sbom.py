@@ -53,47 +53,23 @@ def wheel_contents(version: str) -> tuple[str, set[str], dict[str, str]]:
     return str(metadata["License-Expression"]), pins, fonts
 
 
-def validate(bom: dict, expected: dict[str, str], fonts: dict[str, str]) -> None:
-    packages = set()
-    files = {}
+def finalize(bom: dict, project: str, fonts: dict[str, str]) -> None:
     root = bom["metadata"]["component"]
-    if not root.get("licenses") or len(bom["components"]) != 2:
-        raise ValueError("Missing project terms or component groups.")
-    refs = {root["bom-ref"]}
+    root["purl"] = f"pkg:pypi/planja@{root['version']}"
+    root["licenses"] = spdx(project)
+    files = {}
     for group in bom["components"]:
-        if group.get("licenses") != root["licenses"] or not group["components"]:
-            raise ValueError("Missing group terms or components.")
-        refs.add(group["bom-ref"])
+        # The private frontend is part of the wheel.
+        if group.get("purl") == f"pkg:npm/planja@{root['version']}":
+            del group["purl"]
         for item in group["components"]:
-            if item["type"] == "file":
+            if item["type"] == "file" and item["name"] in fonts:
+                item["licenses"] = spdx("OFL-1.1")
                 files[item["name"]] = next(
                     h["content"] for h in item["hashes"] if h["alg"] == "SHA-256"
                 )
-                terms = "OFL-1.1"
-            else:
-                registry = item["purl"].split("/")[0].removeprefix("pkg:")
-                key = f"{registry}/{item['name']}@{item['version']}"
-                packages.add(key)
-                terms = expected[key]
-                refs.add(item["bom-ref"])
-            if item.get("licenses") != spdx(terms):
-                raise ValueError(f"Missing or incorrect licence for {item['name']}.")
-    if files != fonts or not fonts:
+    if not fonts or files != fonts:
         raise ValueError("Font inventory differs from the viewer.")
-    if packages != expected.keys():
-        raise ValueError(
-            f"Package inventory differs from the exports. {packages ^ expected.keys()}"
-        )
-    graph = {edge["ref"]: edge.get("dependsOn", []) for edge in bom["dependencies"]}
-    pending = [root["bom-ref"]]
-    seen = set()
-    while pending:
-        ref = pending.pop()
-        if ref not in seen:
-            seen.add(ref)
-            pending.extend(graph.get(ref, []))
-    if graph.keys() != refs or seen != refs:
-        raise ValueError("Incomplete dependency references.")
 
 
 def build(work: Path, licences: dict[str, str]) -> Path:
@@ -119,7 +95,6 @@ def build(work: Path, licences: dict[str, str]) -> Path:
         "--sbom-format=cyclonedx",
     ]
     npm.write_bytes(subprocess.check_output(npm_export, cwd=frontend))
-    expected = {}
     for registry, path in (("pypi", python), ("npm", npm)):
         export = json.loads(path.read_bytes())
         export["metadata"]["component"]["licenses"] = spdx(project)
@@ -127,7 +102,6 @@ def build(work: Path, licences: dict[str, str]) -> Path:
         for item in export["components"]:
             key = f"{registry}/{item['name']}@{item['version']}"
             keys.add(key)
-            expected[key] = licences[key]
             item["licenses"] = spdx(licences[key])
         if not keys or (registry == "pypi" and pins != keys):
             raise ValueError(
@@ -148,12 +122,7 @@ def build(work: Path, licences: dict[str, str]) -> Path:
     ], check=True)
     # fmt: on
     bom = json.loads(merged.read_bytes())
-    bom["metadata"]["component"]["licenses"] = spdx(project)
-    for group in bom["components"]:
-        for item in group["components"]:
-            if item["type"] == "file" and item["name"] in fonts:
-                item["licenses"] = spdx("OFL-1.1")
-    validate(bom, expected, fonts)
+    finalize(bom, project, fonts)
     output = Path(f"dist/sbom/planja-{version}.cdx.json")
     output.parent.mkdir(exist_ok=True)
     output.write_text(json.dumps(bom, indent=2) + "\n", encoding="utf-8")

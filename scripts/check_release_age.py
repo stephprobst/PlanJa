@@ -70,23 +70,26 @@ LEGACY = {
     "ISC License": "ISC",
     "Mozilla Public License 2.0 (MPL 2.0)": "MPL-2.0",
 }
-# Generic classifiers omit the variant. These come from the named wheels.
+# Match the exact release and declaration. Use "" for a missing declaration.
 REVIEWED = {
-    ("colorama", "0.4.6", "BSD License"): "BSD-3-Clause",
-    ("jinja2", "3.1.6", "BSD License"): "BSD-3-Clause",
-    ("trove-classifiers", "2026.9.21.13", "Apache Software License"): "Apache-2.0",
+    ("pypi/colorama@0.4.6", "BSD License"): "BSD-3-Clause",
+    ("pypi/jinja2@3.1.6", "BSD License"): "BSD-3-Clause",
+    ("pypi/trove-classifiers@2026.9.21.13", "Apache Software License"): "Apache-2.0",
 }
 
 
+def package_key(pkg: dict) -> str:
+    registry = "pypi" if "source" in pkg else "npm"
+    return f"{registry}/{pkg['name']}@{pkg['version']}"
+
+
 def licence(pkg: dict) -> str:
-    raw = pkg.get("license")
-    if not isinstance(raw, str) or not raw.strip():
+    raw = str(pkg.get("license") or "").strip()
+    value = REVIEWED.get((package_key(pkg), raw), raw)
+    if not value:
         raise ValueError("Missing licence declaration.")
-    value = raw.strip()
     if "source" in pkg:
-        value = REVIEWED.get(
-            (pkg["name"], pkg["version"], value), LEGACY.get(value, value)
-        )
+        value = LEGACY.get(value, value)
     # Shipping MPL code in minified JavaScript needs a source distribution plan.
     if value == "MPL-2.0" and "source" not in pkg and not pkg.get("dev"):
         raise ValueError(
@@ -169,8 +172,7 @@ def verify(packages: list[dict]) -> dict[str, str]:
         errors = list(filter(None, pool.map(lambda pkg: check(pkg, now), packages)))
     declarations = {}
     for pkg in packages:
-        registry = "pypi" if "source" in pkg else "npm"
-        key = f"{registry}/{pkg['name']}@{pkg['version']}"
+        key = package_key(pkg)
         try:
             declarations[key] = licence(pkg)
         except ValueError as error:

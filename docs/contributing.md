@@ -100,8 +100,10 @@ Keep all Python runtime versions in `pyproject.toml` in sync with
 2. Review the changed packages, including indirect ones. Compare their
    licence files, notices and bundled code with the previous releases.
    Ask a maintainer to review unfamiliar terms. Record the evidence in the
-   pull request. Only add a version-specific exception to
-   `scripts/check_release_age.py` when a declaration leaves the terms unclear.
+   pull request. If a licence declaration is missing or unclear, verify the
+   terms in the package before adding an entry to `REVIEWED` in
+   `scripts/check_release_age.py`. Use the package key from CI and the
+   original declaration. Use `""` for a missing declaration.
 3. Run `npm ci --ignore-scripts --prefix frontend` and
    `npm run build --prefix frontend`. The build regenerates
    [THIRD_PARTY.md](https://github.com/stephprobst/PlanJa/blob/main/THIRD_PARTY.md)

@@ -104,7 +104,7 @@ def test_unreviewed_terms_fail(raw: str | None) -> None:
 
 
 def test_licences_follow_terms_and_only_override_reviewed_releases() -> None:
-    assert age.licence({"license": "MIT"}) == "MIT"
+    assert age.licence({"name": "example", "version": "1", "license": "MIT"}) == "MIT"
     assert (
         age.licence(
             {"source": {}, "name": "other", "version": "1", "license": "ISC License"}
@@ -120,6 +120,23 @@ def test_licences_follow_terms_and_only_override_reviewed_releases() -> None:
     assert age.licence(pkg) == "BSD-3-Clause"
     with pytest.raises(ValueError, match="Review"):
         age.licence({**pkg, "version": "2"})
+
+
+@pytest.mark.parametrize("registry", ["npm", "pypi"])
+@pytest.mark.parametrize("raw", [None, "BSD License"])
+def test_reviewed_declaration_is_specific_to_one_release(
+    monkeypatch: pytest.MonkeyPatch, registry: str, raw: str | None
+) -> None:
+    monkeypatch.setitem(
+        age.REVIEWED, (f"{registry}/example@1", raw or ""), "BSD-2-Clause"
+    )
+    npm = {"name": "example", "version": "1", "license": raw}
+    python = {**npm, "source": {}}
+    pkg, other = (npm, python) if registry == "npm" else (python, npm)
+    assert age.licence(pkg) == "BSD-2-Clause"
+    for unreviewed in (other, {**pkg, "version": "2"}, {**pkg, "license": "unknown"}):
+        with pytest.raises(ValueError, match="licence"):
+            age.licence(unreviewed)
 
 
 def test_npm_registry_must_match_locked_licence(
