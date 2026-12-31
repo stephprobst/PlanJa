@@ -80,6 +80,15 @@ To install it, use the actual filename from `dist` in the following command.
 uv tool install ./dist/planja-0.4.0-py3-none-any.whl
 ```
 
+## Publish a release
+
+Run **Publish to PyPI** on `main` and enter the version from `pyproject.toml`.
+After PyPI accepts the package, the workflow tags the published commit
+and creates a GitHub release from that tag. GitHub generates the release notes.
+
+If only the GitHub release fails, choose **Re-run failed jobs** in the same
+workflow run. This retries the release without publishing to PyPI again.
+
 ## Run the checks
 
 See the [CI workflow](https://github.com/stephprobst/PlanJa/blob/main/.github/workflows/ci.yml) for the commands to run.
