@@ -2,10 +2,13 @@
 
 import json
 from collections import defaultdict
+from collections.abc import Iterator
 from pathlib import Path
 from textwrap import dedent
 
 frontend = Path("frontend")
+FONT = "Excalifont Regular"
+FONT_VERSION = "1.000"
 # These build tools can add styles, helpers or polyfills to the browser bundle.
 generators = {"tailwindcss", "vite", "esbuild", "rollup"}
 
@@ -23,19 +26,24 @@ def read_license(path: Path, version: str) -> str:
     return dedent(text).strip()
 
 
-def notices() -> str:
+def browser_packages() -> Iterator[tuple[Path, str, dict]]:
     packages = json.loads((frontend / "package-lock.json").read_bytes())["packages"]
-    groups: dict[str, list[str]] = defaultdict(list)
     for key, package in packages.items():
-        name = key.split("node_modules/")[-1]
+        name = package.get("name", key.split("node_modules/")[-1])
         if not key or (package.get("dev") and name not in generators):
             continue
+        yield frontend / key, name, package
+
+
+def notices() -> str:
+    groups: dict[str, list[str]] = defaultdict(list)
+    for path, name, package in browser_packages():
         version = package["version"]
-        groups[read_license(frontend / key, version)].append(f"{name} {version}")
+        groups[read_license(path, version)].append(f"{name} {version}")
 
     font_license = frontend / "src/excalifont/LICENSE"
     groups[font_license.read_text(encoding="utf-8").strip()].append(
-        "Excalifont Regular 1.000"
+        f"{FONT} {FONT_VERSION}"
     )
 
     sections = [

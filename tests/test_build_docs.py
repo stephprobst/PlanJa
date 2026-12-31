@@ -55,3 +55,36 @@ def test_missing_or_unknown_version(
     note = build_docs.release_note("1.2.3")
     assert "1.2.3" in note
     assert expected in note
+
+
+MANIFEST = """Package: clipboard@2.0.11
+License: MIT
+Package: escape-html@1.0.3
+License: MIT
+Package: focus-visible@5.2.1
+License: W3C
+Package: rxjs@7.8.2
+License: Apache-2.0
+"""
+
+
+def test_theme_licences_cover_the_javascript_manifest() -> None:
+    licences = build_docs.javascript_licences(MANIFEST)
+    assert "Apache License" in licences["rxjs@7.8.2"]
+    assert "W3C" in licences["focus-visible@5.2.1"]
+    for package in ("clipboard@2.0.11", "escape-html@1.0.3"):
+        assert "Permission is hereby granted" in licences[package]
+
+
+@pytest.mark.parametrize(
+    "manifest",
+    [
+        "",
+        MANIFEST.replace("7.8.2", "8.0.0"),
+        MANIFEST.replace("W3C", "MIT"),
+        MANIFEST + "Package: extra@1.0.0\nLicense: MIT\n",
+    ],
+)
+def test_unreviewed_theme_libraries_fail_the_build(manifest: str) -> None:
+    with pytest.raises(ValueError, match="Review"):
+        build_docs.javascript_licences(manifest)

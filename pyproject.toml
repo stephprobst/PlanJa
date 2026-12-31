@@ -129,6 +129,8 @@ include = [
   "/frontend/src/excalifont/*.woff2",
   "/frontend/src/excalifont/LICENSE",
   "/scripts/*.py",
+  "/scripts/licences.json",
+  "/scripts/theme_licences/*.txt",
   "/tests/test_*.py",
 ]
 

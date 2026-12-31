@@ -82,3 +82,46 @@ def test_exception_only_covers_the_named_release(
         age, "SECURITY_EXCEPTIONS", ("pypi example@1.0", "npm example@1.1")
     )
     assert "too new" in str(age.check({"name": "example", "version": "1.0"}, NOW))
+
+
+@pytest.mark.parametrize(
+    ("info", "expected"),
+    [
+        ({"license_expression": "Apache-2.0", "license": "MIT"}, "Apache-2.0"),
+        ({"license": " ISC "}, "ISC"),
+        ({"classifiers": ["License :: OSI Approved :: BSD License"]}, "BSD License"),
+        ({"classifiers": ["Topic :: Text Processing"]}, ""),
+    ],
+)
+def test_python_licence(info: dict, expected: str) -> None:
+    assert age.python_licence(info) == expected
+
+
+def test_review_new_changed_and_missing_licences() -> None:
+    reviewed = {"npm": {"same": "MIT", "changed": "MIT"}, "pypi": {"same": "ISC"}}
+    packages = [
+        {"name": "same", "version": "2", "license": "MIT"},
+        {"name": "same", "version": "2", "license": "ISC", "source": {}},
+        {"name": "new", "version": "1", "license": "MIT"},
+        {"name": "changed", "version": "2", "license": "ISC"},
+        {"name": "unknown", "version": "1", "source": {}},
+    ]
+    new, changed, missing = age.review_licences(packages, reviewed)
+    assert "npm new@1" in new and "new package" in new
+    assert "npm changed@2" in changed and "MIT" in changed and "ISC" in changed
+    assert "pypi unknown@1" in missing and "missing" in missing
+
+
+def test_removed_packages_need_fresh_review_if_they_return() -> None:
+    changes = age.review_licences([], {"npm": {"old": "MIT"}, "pypi": {}})
+    assert len(changes) == 1 and "npm old" in changes[0]
+
+
+def test_npm_registry_must_match_locked_licence(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    release = {"versions": {"1": {"license": "ISC", "dist": {}}}}
+    monkeypatch.setattr(age, "metadata", lambda url: release)
+    pkg = {"name": "example", "version": "1", "license": "MIT"}
+    with pytest.raises(ValueError, match="licence"):
+        age.npm_upload(pkg)

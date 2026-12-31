@@ -1,5 +1,6 @@
 """Build the public documentation and roadmap from the repository root."""
 
+import re
 import subprocess
 from importlib.metadata import distribution, version
 from pathlib import Path
@@ -30,6 +31,34 @@ def planja_notices(markdown: str) -> str:
     return "```".join(blocks)
 
 
+THEME_LICENCES = Path(__file__).with_name("theme_licences")
+
+
+def javascript_licences(manifest: str) -> dict[str, str]:
+    # Zensical lists these libraries and their copyright holders, but omits the terms.
+    reviewed = {
+        "clipboard@2.0.11": "MIT",
+        "escape-html@1.0.3": "MIT",
+        "focus-visible@5.2.1": "W3C",
+        "rxjs@7.8.2": "Apache-2.0",
+    }
+    packages = re.findall(r"^Package: (.+)$", manifest, re.MULTILINE)
+    declared = re.findall(r"^Package: (.+)\nLicense: (.+)$", manifest, re.MULTILINE)
+    if len(packages) != len(reviewed) or dict(declared) != reviewed:
+        raise ValueError(
+            "Review the JavaScript licences in the Zensical theme. "
+            f"Expected {reviewed}, found {declared}."
+        )
+    texts = {}
+    for package in reviewed:
+        path = THEME_LICENCES / f"{package}.txt"
+        text = path.read_text(encoding="utf-8").strip()
+        if not text:
+            raise ValueError(f"Missing licence text for {package}.")
+        texts[package] = text
+    return texts
+
+
 def theme_notices() -> str:
     theme = distribution("zensical-ui")
     license_text = theme.read_text("licenses/LICENSE")
@@ -43,7 +72,12 @@ def theme_notices() -> str:
         "Lucide icons": ".icons/lucide/LICENSE",
         "Font Awesome icons": ".icons/fontawesome/LICENSE.txt",
     }.items():
-        notices[name] = (templates / path).read_text(encoding="utf-8")
+        text = (templates / path).read_text(encoding="utf-8")
+        if not text.strip():
+            raise ValueError(f"Missing licence text for {name}.")
+        notices[name] = text
+        if name == "JavaScript libraries":
+            notices.update(javascript_licences(text))
     return "\n\n".join(
         f"### {name}\n\n```text\n{text.rstrip()}\n```" for name, text in notices.items()
     )

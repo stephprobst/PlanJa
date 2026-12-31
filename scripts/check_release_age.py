@@ -1,4 +1,4 @@
-"""Check both lockfiles against the registries before installing any packages."""
+"""Check release dates and declared licences before installing any packages."""
 
 import gzip
 import json
@@ -38,12 +38,47 @@ def metadata(url: str) -> dict:
             attempts += 1
 
 
+def python_licence(info: dict) -> str:
+    # Older releases may only declare a licence in their Trove classifiers.
+    for key in ("license_expression", "license"):
+        value = (info.get(key) or "").strip()
+        if value:
+            return value
+    return " / ".join(
+        item.split(" :: ")[-1]
+        for item in sorted(info.get("classifiers", []))
+        if item.startswith("License :: ")
+    )
+
+
+def review_licences(packages: list[dict], reviewed: dict) -> list[str]:
+    changes = []
+    unused = {registry: set(names) for registry, names in reviewed.items()}
+    for pkg in packages:
+        registry = "pypi" if "source" in pkg else "npm"
+        name = pkg["name"]
+        unused[registry].discard(name)
+        previous = reviewed[registry].get(name)
+        current = pkg.get("license")
+        if not isinstance(current, str) or not current.strip() or current != previous:
+            changes.append(
+                f"Review {registry} {name}@{pkg['version']}. "
+                f"Approved licence {previous or '(new package)'!r}, "
+                f"declared licence {current or '(missing)'!r}."
+            )
+    for registry, names in unused.items():
+        for name in sorted(names):
+            changes.append(f"Remove {registry} {name} from the licence list.")
+    return changes
+
+
 def python_upload(pkg: dict) -> datetime:
     if pkg["source"] != {"registry": "https://pypi.org/simple"}:
         raise ValueError("Expected a PyPI package.")
     name = quote(pkg["name"], safe="")
     version = quote(pkg["version"], safe="")
     release = metadata(f"https://pypi.org/pypi/{name}/{version}/json")
+    pkg["license"] = python_licence(release.get("info", {}))
     # Wheels for different platforms may be uploaded on different days.
     files = {"sha256:" + f["digests"]["sha256"]: f for f in release["urls"]}
     artifacts = list(pkg.get("wheels", []))
@@ -59,7 +94,10 @@ def npm_upload(pkg: dict) -> datetime:
     name = quote(pkg["name"], safe="@")
     release = metadata(f"https://registry.npmjs.org/{name}")
     version = pkg["version"]
-    dist = release["versions"][version]["dist"]
+    published = release["versions"][version]
+    dist = published["dist"]
+    if published.get("license") != pkg.get("license"):
+        raise ValueError("The locked licence does not match the npm registry.")
     # Bundled dependencies share their parent's archive and integrity hash.
     bundled = pkg.get("inBundle") and "resolved" not in pkg
     if not bundled and (
@@ -107,4 +145,8 @@ if __name__ == "__main__":
         errors = list(filter(None, pool.map(lambda pkg: check(pkg, now), packages)))
     if errors:
         sys.exit("\n".join(errors))
-    print("All locked packages passed the release age check.")
+    reviewed = json.loads((ROOT / "scripts/licences.json").read_bytes())
+    changes = review_licences(packages, reviewed)
+    if changes:
+        sys.exit("\n".join([*changes, "See docs/contributing.md to review licences."]))
+    print("All locked packages passed the release age and licence checks.")
