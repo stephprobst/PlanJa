@@ -1,14 +1,138 @@
 # yaml-language-server: $schema=./.planja/project.schema.json
 
 Roadmap:
-  title: Create the Roadmap
-  description: Create a development roadmap for PlanJa that can also be used as demo.
+  title: Create the PlanJa roadmap
+  description: Use PlanJa’s own development plan to show how the map works.
   status: done
   badges:
     - human_only
+
+# Agent instructions
 AI_first:
-  title: Agents files update automatically
-  description: Make sure agents.md files update automatically when running the tool (if it exists).
+  title: Keep agent instructions up to date
+  description: >-
+    When PlanJa starts, refresh its section in an existing `AGENTS.md`.
+    Keep the project’s own instructions intact.
   status: planned
   depends_on:
     - Roadmap
+
+AgentDefaults:
+  title: Include agent instructions by default?
+  description: >-
+    Should `planja init` create `AGENTS.md` without requiring `--agents`?
+    Let users skip it with `--no-agents`.
+  badges: [question]
+
+# Command line
+ProjectFolder:
+  title: Find the planja folder automatically
+  description: >-
+    Look for `planja/` at the repository root when no folder is specified.
+    This lets users run `planja validate` instead of `planja validate planja`.
+
+TaskLookup:
+  title: Look up a task by ID
+  description: >-
+    Let users retrieve a single task from the command line, including its
+    description, status and prerequisites.
+
+ArchiveTasks:
+  title: Move completed tasks to a separate file
+  description: >-
+    Add a CLI command to move completed tasks out of `project.yaml`.
+    Keep them visible on the map and preserve their dependency links.
+
+# Map and Git
+Dependencies:
+  title: Highlight dependencies in context
+  description: >-
+    Highlight the selected task, its prerequisites and the tasks that depend
+    on it. Keep the rest of the map visible.
+
+LayoutDrafts:
+  title: Save or discard layout changes
+  description: >-
+    Keep card positions and other layout edits in the browser’s local storage.
+    Show **Save layout** and **Discard changes** only while edits are pending.
+    Write to `layout.yaml` only when the user saves.
+
+Branches:
+  title: Fetch and switch Git branches
+  description: >-
+    Let users switch branches from the map. Add a **Fetch** button to
+    refresh the list of remote branches without switching branches.
+
+BranchLayout:
+  title: Keep layout edits across branches
+  description: >-
+    When users switch branches, carry their unsaved layout edits over to
+    the new branch. Let them review the result before saving.
+  depends_on: [LayoutDrafts, Branches]
+
+# Reliability
+OfflineWrites:
+  title: Stop writes when the server stops
+  description: >-
+    If the local PlanJa server stops, make sure an open browser tab
+    cannot change any files in the repository.
+
+PortInUse:
+  title: Handle port conflicts on Windows
+  description: >-
+    Investigate why PlanJa fails to start with `WinError 10048` on
+    `127.0.0.1:8765`. If another process is using the port, show users
+    how to choose a free port with `--port`.
+
+# Configuration
+FilterFields:
+  title: Let projects choose filter fields?
+  description: >-
+    Should project owners decide in `config.yaml` which fields appear
+    in **Filters**? For example, a team may want to filter by owner
+    but leave individual issue URLs out of the list.
+  badges: [question]
+
+VersionCheck:
+  title: Record a version in config.yaml?
+  description: >-
+    Should the file record the schema version, the PlanJa version or both?
+    When should PlanJa warn users about a mismatch?
+  badges: [question]
+
+# Documentation and review
+Terminology:
+  title: Use consistent terms throughout PlanJa
+  description: >-
+    Agree on when to use “task”, “card” and “deliverable”. Use those terms
+    consistently in the map, CLI and documentation.
+
+HtmlDocs:
+  title: Document the CLI and map in HTML
+  description: >-
+    Give each command and option a working example. Show how to use the
+    map, filters, Git history and exports in the HTML user guide.
+  depends_on: [Terminology]
+
+PrPreview:
+  title: Preview each pull request on GitHub Pages?
+  description: >-
+    Should each pull request link to its own static HTML export of the
+    roadmap so reviewers can explore the proposed changes before merging?
+  badges: [question]
+
+# Long term
+BranchDiff:
+  title: Compare plans across branches?
+  description: >-
+    Would a side-by-side comparison help reviewers spot tasks and
+    dependencies that a branch adds, changes or removes?
+  badges: [long_term, question]
+  depends_on: [Branches]
+
+Timeline:
+  title: Build timeline support
+  description: >-
+    Show tasks on a timeline so users can see when work starts and ends,
+    which tasks overlap and how they depend on each other.
+  badges: [long_term]

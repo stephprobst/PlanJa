@@ -1,2 +1,22 @@
 Roadmap: [0, 0]
 AI_first: [440, 0]
+AgentDefaults: [880, 0]
+Terminology: [1320, 0]
+HtmlDocs: [1760, 0]
+
+ProjectFolder: [0, 200]
+TaskLookup: [440, 200]
+ArchiveTasks: [880, 200]
+LayoutDrafts: [1320, 200]
+BranchLayout: [1760, 200]
+
+PortInUse: [0, 400]
+OfflineWrites: [440, 400]
+Dependencies: [880, 400]
+Branches: [1320, 400]
+BranchDiff: [1760, 400]
+
+FilterFields: [0, 600]
+VersionCheck: [440, 600]
+PrPreview: [880, 600]
+Timeline: [1760, 600]

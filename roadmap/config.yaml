@@ -5,4 +5,6 @@ statuses:
   planned: {label: Planned, color: "#64748B"}
   done: {label: Done, color: "#15803D", completed: true}
 badges:
-    human_only: {label: Human Only, color: "#FACC15"}
+  human_only: {label: Human Only, color: "#FACC15"}
+  question: {label: Open question, color: "#B45309"}
+  long_term: {label: Long term, color: "#6D28D9"}
