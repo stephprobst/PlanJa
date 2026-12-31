@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 jobs:
-  dependency-age:
+  check-dependencies:
     outputs:
       licences: ${{ steps.registry.outputs.licences }}
     runs-on: ubuntu-latest
@@ -25,12 +25,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Check release dates and dependency licences
+      - name: Check package files, release dates and licences
         id: registry
-        run: python3 scripts/check_release_age.py
+        run: python3 scripts/check_dependencies.py
 
   test:
-    needs: dependency-age
+    needs: check-dependencies
     strategy:
       fail-fast: false
       matrix:
@@ -93,7 +93,7 @@ jobs:
       - name: Generate and validate the release SBOM
         if: runner.os == 'Linux'
         env:
-          LICENCES: ${{ needs.dependency-age.outputs.licences }}
+          LICENCES: ${{ needs.check-dependencies.outputs.licences }}
         run: uv run --locked python -m scripts.sbom
       - name: Save the release inventory
         if: inputs.release && runner.os == 'Linux'
@@ -113,7 +113,7 @@ jobs:
           if-no-files-found: error
 
   dependency-review:
-    needs: dependency-age
+    needs: check-dependencies
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -126,6 +126,6 @@ jobs:
       - name: Check new package versions against GitHub advisories
         env:
           GH_TOKEN: ${{ github.token }}
-          LICENCES: ${{ needs.dependency-age.outputs.licences }}
+          LICENCES: ${{ needs.check-dependencies.outputs.licences }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: python3 scripts/review_dependencies.py "$BASE_SHA"
+        run: python3 -m scripts.review_dependencies "$BASE_SHA"

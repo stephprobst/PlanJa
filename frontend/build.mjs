@@ -13,7 +13,7 @@ const css = styles[0].source
 const modules = Object.entries(scripts[0].modules)
   .filter(([id, info]) => info.renderedLength && !id.startsWith('\0') && id.includes('/node_modules/'))
   .map(([id]) => id)
-execFileSync('uv', ['run', '--no-project', 'python', 'scripts/notices.py', scripts[0].fileName], {
+execFileSync('uv', ['run', '--no-project', 'python', '-m', 'scripts.notices', scripts[0].fileName], {
   cwd: '..', input: JSON.stringify(modules), stdio: ['pipe', 'inherit', 'inherit'],
 })
 const license = readFileSync('../LICENSE', 'utf8')

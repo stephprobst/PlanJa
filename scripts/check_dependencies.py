@@ -1,4 +1,4 @@
-"""Check release dates and declared licences before installing any packages."""
+"""Check locked files, release dates and licences against PyPI and npm."""
 
 import gzip
 import json
@@ -21,8 +21,8 @@ ROOT = Path(__file__).parents[1]
 
 # For urgent fixes, copy the exact release from the "too new" message.
 SECURITY_EXCEPTIONS: tuple[str, ...] = (
-    # "pypi example@1.2.3",
-    # "npm @scope/example@1.2.3",
+    # "pypi/example@1.2.3",
+    # "npm/@scope/example@1.2.3",
 )
 
 
@@ -118,15 +118,14 @@ def package_key(pkg: dict) -> str:
     return f"{registry}/{pkg['name']}@{pkg['version']}"
 
 
-def licence(pkg: dict) -> str:
-    raw = str(pkg.get("license") or "").strip()
-    value = REVIEWED.get((package_key(pkg), raw), raw)
+def licence(key: str, raw: str, *, dev: bool = False) -> str:
+    value = REVIEWED.get((key, raw), raw)
     if not value:
         raise ValueError("Missing licence declaration.")
-    if "source" in pkg:
+    if key.startswith("pypi/"):
         value = LEGACY.get(value, value)
     # Shipping MPL code in minified JavaScript needs a source distribution plan.
-    if value == "MPL-2.0" and "source" not in pkg and not pkg.get("dev"):
+    if value == "MPL-2.0" and key.startswith("npm/") and not dev:
         raise ValueError(
             "Review source distribution for this MPL-2.0 browser dependency."
         )
@@ -135,25 +134,25 @@ def licence(pkg: dict) -> str:
     return value
 
 
-def python_upload(pkg: dict) -> datetime:
+def python_release(pkg: dict) -> tuple[datetime, str]:
     if pkg["source"] != {"registry": "https://pypi.org/simple"}:
         raise ValueError("Expected a PyPI package.")
     name = quote(pkg["name"], safe="")
     version = quote(pkg["version"], safe="")
     release = metadata(f"https://pypi.org/pypi/{name}/{version}/json")
-    pkg["license"] = python_licence(release.get("info", {}))
     # Wheels for different platforms may be uploaded on different days.
     files = {"sha256:" + f["digests"]["sha256"]: f for f in release["urls"]}
     artifacts = list(pkg.get("wheels", []))
     if "sdist" in pkg:
         artifacts.append(pkg["sdist"])
-    return max(
+    uploaded = max(
         datetime.fromisoformat(files[file["hash"]]["upload_time_iso_8601"])
         for file in artifacts
     )
+    return uploaded, python_licence(release.get("info", {}))
 
 
-def npm_upload(pkg: dict) -> datetime:
+def npm_release(pkg: dict) -> tuple[datetime, str]:
     name = quote(pkg["name"], safe="@")
     release = metadata(f"https://registry.npmjs.org/{name}")
     version = pkg["version"]
@@ -167,51 +166,57 @@ def npm_upload(pkg: dict) -> datetime:
         pkg["resolved"] != dist["tarball"] or pkg["integrity"] != dist["integrity"]
     ):
         raise ValueError("The locked file does not match the npm registry.")
-    return datetime.fromisoformat(release["time"][version])
+    raw = str(published.get("license") or "").strip()
+    return datetime.fromisoformat(release["time"][version]), raw
 
 
-def locked_packages() -> list[dict]:
-    python = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
-    packages = [
+def python_packages(data: bytes) -> list[dict]:
+    return [
         pkg
-        for pkg in python["package"]
+        for pkg in tomllib.loads(data.decode())["package"]
         if not (pkg["name"] == "planja" and pkg["source"] == {"editable": "."})
     ]
-    npm = json.loads((ROOT / "frontend/package-lock.json").read_bytes())
-    for path, pkg in npm["packages"].items():
-        if path:
-            pkg.setdefault("name", path.split("node_modules/")[-1])
-            packages.append(pkg)
+
+
+def npm_packages(data: bytes) -> dict[str, dict]:
+    packages = json.loads(data)["packages"]
+    packages.pop("", None)  # The frontend itself.
+    for path, pkg in packages.items():
+        pkg.setdefault("name", path.rsplit("node_modules/", 1)[-1])
     return packages
 
 
-def check(pkg: dict, now: datetime) -> str | None:
-    registry = "pypi" if "source" in pkg else "npm"
-    label = f"{registry} {pkg['name']}@{pkg['version']}"
-    try:
-        uploaded = python_upload(pkg) if registry == "pypi" else npm_upload(pkg)
-        eligible = uploaded + MIN_AGE
-        if eligible > now:
-            if label not in SECURITY_EXCEPTIONS:
-                return f"{label} is too new. Try again at {eligible.isoformat()}."
-            print(f"Security exception for {label} until {eligible.isoformat()}.")
-    except (OSError, KeyError, ValueError, TypeError) as error:
-        return f"Could not verify {label}. {error}"
-    return None
+def locked_packages() -> list[dict]:
+    python = python_packages((ROOT / "uv.lock").read_bytes())
+    npm = npm_packages((ROOT / "frontend/package-lock.json").read_bytes())
+    return [*python, *npm.values()]
+
+
+def check(pkg: dict, now: datetime) -> str:
+    key = package_key(pkg)
+    uploaded, raw = python_release(pkg) if "source" in pkg else npm_release(pkg)
+    eligible = uploaded + MIN_AGE
+    if eligible > now:
+        if key not in SECURITY_EXCEPTIONS:
+            raise ValueError(
+                f"Release is too new. Try again at {eligible.isoformat()}."
+            )
+        print(f"Security exception for {key} until {eligible.isoformat()}.")
+    return licence(key, raw, dev=pkg.get("dev", False))
 
 
 def verify(packages: list[dict]) -> dict[str, str]:
     now = datetime.now(UTC)
     print(f"Checking {len(packages)} locked packages against PyPI and npm.", flush=True)
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        errors = list(filter(None, pool.map(lambda pkg: check(pkg, now), packages)))
     declarations = {}
-    for pkg in packages:
-        key = package_key(pkg)
-        try:
-            declarations[key] = licence(pkg)
-        except ValueError as error:
-            errors.append(f"{key} {error}")
+    errors = []
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        checks = [(package_key(pkg), pool.submit(check, pkg, now)) for pkg in packages]
+        for key, future in checks:
+            try:
+                declarations[key] = future.result()
+            except (OSError, KeyError, ValueError, TypeError) as error:
+                errors.append(f"Could not verify {key}. {error}")
     if errors:
         sys.exit("\n".join(errors))
     return declarations
@@ -222,4 +227,4 @@ if __name__ == "__main__":
     if output := os.getenv("GITHUB_OUTPUT"):
         with open(output, "a", encoding="utf-8") as stream:
             print("licences=" + json.dumps(declarations), file=stream)
-    print("All locked packages passed the release age and licence checks.")
+    print("All locked dependencies passed the checks.")

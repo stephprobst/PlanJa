@@ -15,7 +15,7 @@ from zipfile import ZipFile
 from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
 
-from scripts.check_release_age import locked_packages, verify
+from scripts.check_dependencies import locked_packages, verify
 
 
 def spdx(value: str) -> list[dict]:
@@ -121,15 +121,11 @@ def build(work: Path, licences: dict[str, str]) -> Path:
     python = work / "python.json"
     npm = work / "npm.json"
     uv_export = ["uv", "export", "--locked", "--no-dev", "--format", "cyclonedx1.5"]
-    python.write_bytes(subprocess.check_output(uv_export))
     # npm needs a root version. Set it on a temporary copy.
-    frontend = work / "frontend"
-    frontend.mkdir()
-    for name in ("package.json", "package-lock.json"):
-        shutil.copyfile(Path("frontend") / name, frontend / name)
-    subprocess.run(
-        ["npm", "pkg", "set", f"version={version}"], cwd=frontend, check=True
-    )
+    package = json.loads(Path("frontend/package.json").read_bytes())
+    package["version"] = version
+    (work / "package.json").write_text(json.dumps(package), encoding="utf-8")
+    shutil.copyfile("frontend/package-lock.json", work / "package-lock.json")
     npm_export = [
         "npm",
         "sbom",
@@ -137,9 +133,11 @@ def build(work: Path, licences: dict[str, str]) -> Path:
         "--omit=dev",
         "--sbom-format=cyclonedx",
     ]
-    npm.write_bytes(subprocess.check_output(npm_export, cwd=frontend))
-    for registry, path in (("pypi", python), ("npm", npm)):
-        export = json.loads(path.read_bytes())
+    for registry, path, command, cwd in (
+        ("pypi", python, uv_export, None),
+        ("npm", npm, npm_export, work),
+    ):
+        export = json.loads(subprocess.check_output(command, cwd=cwd))
         export["metadata"]["component"]["licenses"] = spdx(project)
         keys = set()
         for item in export["components"]:

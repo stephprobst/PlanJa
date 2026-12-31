@@ -62,12 +62,16 @@ def check_site_notices(page: str, theme_version: str) -> None:
         raise ValueError(
             f"Review the JavaScript notices in docs/third-party.md for Zensical UI {theme_version}."
         )
+    # Zensical lists libraries and licence names but omits some terms and credits.
+    # These lines appear in the notices we add in docs/third-party.md. Checking
+    # the rendered page catches a missing section even if the library name
+    # still appears in the theme's list. Review the full texts on each upgrade.
     for credit in (
-        "Copyright (c) Zeno Rocha",
-        "Copyright (c) 2017 Scott Corgan",
-        'Copyright (c) 2015 Tiancheng "Timothy" Gu',
-        "W3C Software Notice and Document License (2015-05-13)",
-        "TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION",
+        "Copyright (c) Zeno Rocha",  # Clipboard and its helpers
+        "Copyright (c) 2017 Scott Corgan",  # tiny-emitter
+        'Copyright (c) 2015 Tiancheng "Timothy" Gu',  # escape-html
+        "W3C Software Notice and Document License (2015-05-13)",  # focus-visible
+        "TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION",  # RxJS (Apache 2.0)
     ):
         if credit not in page:
             raise ValueError(

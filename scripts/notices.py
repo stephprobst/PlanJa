@@ -8,6 +8,8 @@ from collections import defaultdict
 from pathlib import Path
 from textwrap import dedent
 
+from scripts.check_dependencies import npm_packages
+
 frontend = Path("frontend")
 # These build tools can add styles, helpers or polyfills to the browser bundle.
 generators = {"tailwindcss", "vite", "esbuild", "rollup"}
@@ -21,30 +23,28 @@ def read_license(path: Path, version: str) -> str:
         for p in path.iterdir()
         if p.stem.lower() in {"license", "notice", "copying", "copyrightnotice"}
     )
-    if not files:
-        raise ValueError(f"Review the license files in {path}.")
     text = "\n\n".join(dedent(p.read_text(encoding="utf-8")).strip() for p in files)
     if not text:
         raise ValueError(f"Missing licence text for {path}.")
-    if path.name in {"vite", "rollup"}:
-        # Vite emits a helper from the CommonJS plugin into the bundle.
-        core, _, bundled = text.partition("# Licenses of bundled dependencies")
-        text = core.strip()
-        if path.name == "vite":
-            for section in bundled.split("\n## "):
-                if "@rollup/plugin-commonjs" in section.split("\n")[0]:
-                    helper = "\n".join(
-                        line.removeprefix("> ").rstrip()
-                        for line in section.splitlines()
-                        if line.startswith(">")
-                    )
-                    if (
-                        "Copyright" in helper
-                        and "Permission is hereby granted" in helper
-                    ):
-                        return text + "\n\n@rollup/plugin-commonjs\n\n" + helper
-            raise ValueError("Review the CommonJS helper licence in Vite.")
-    return text
+    if path.name not in {"vite", "rollup"}:
+        return text
+    core, _, bundled = text.partition("# Licenses of bundled dependencies")
+    if path.name == "rollup":
+        return core.strip()
+
+    # Vite emits a helper from the CommonJS plugin into the bundle.
+    for section in bundled.split("\n## "):
+        heading, _, body = section.partition("\n")
+        if "@rollup/plugin-commonjs" not in heading.split(", "):
+            continue
+        helper = "\n".join(
+            line.removeprefix("> ").rstrip()
+            for line in body.splitlines()
+            if line.startswith(">")
+        )
+        if "Copyright" in helper and "Permission is hereby granted" in helper:
+            return core.strip() + "\n\n@rollup/plugin-commonjs\n\n" + helper
+    raise ValueError("Review the CommonJS helper licence in Vite.")
 
 
 def source_notice(source: str) -> str:
@@ -59,20 +59,14 @@ def source_notice(source: str) -> str:
 
 
 def notices(modules: list[str]) -> tuple[str, list[str]]:
-    packages = json.loads((frontend / "package-lock.json").read_bytes())["packages"]
-    for key, package in packages.items():
-        package.setdefault("name", key.split("node_modules/")[-1])
+    packages = npm_packages((frontend / "package-lock.json").read_bytes())
+    root = frontend.resolve()
     headers: dict[str, set[str]] = defaultdict(set)
     for filename in modules:
         path = Path(filename)
-        location = path.relative_to(frontend.resolve()).as_posix()
+        location = path.relative_to(root)
         key = next(
-            (
-                parent.as_posix()
-                for parent in Path(location).parents
-                if parent.as_posix() in packages
-            ),
-            None,
+            (p.as_posix() for p in location.parents if p.as_posix() in packages), None
         )
         if not key:
             raise ValueError(f"Untracked browser module {location}.")
@@ -89,7 +83,7 @@ def notices(modules: list[str]) -> tuple[str, list[str]]:
     groups: dict[str, list[str]] = defaultdict(list)
     for key, package in packages.items():
         name = package["name"]
-        if not key or (package.get("dev") and name not in generators):
+        if package.get("dev") and name not in generators:
             continue
         version = package["version"]
         text = read_license(frontend / key, version)
@@ -135,14 +129,9 @@ if __name__ == "__main__":
     Path("THIRD_PARTY.md").write_text(text, encoding="utf-8", newline="\n")
     # Bind Vite's module list to the exact JavaScript file shipped in the wheel.
     script = Path("src/planja/static") / sys.argv[1]
-    manifest = Path(".cache/browser.json")
-    manifest.parent.mkdir(exist_ok=True)
-    manifest.write_text(
-        json.dumps(
-            {
-                "sha256": hashlib.sha256(script.read_bytes()).hexdigest(),
-                "packages": bundled,
-            }
-        ),
-        encoding="utf-8",
-    )
+    manifest = {
+        "sha256": hashlib.sha256(script.read_bytes()).hexdigest(),
+        "packages": bundled,
+    }
+    Path(".cache").mkdir(exist_ok=True)
+    Path(".cache/browser.json").write_text(json.dumps(manifest), encoding="utf-8")
