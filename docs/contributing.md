@@ -6,8 +6,8 @@ version, see [Getting started](getting-started.md).
 ## Install from source
 
 You need Git, Python 3.12 or later, [uv](https://docs.astral.sh/uv/)
-and Node.js 22.12 or later with npm. You only need Node.js to build
-the browser interface.
+and Node.js 22.12 or later with npm. The browser and documentation
+builds use npm.
 
 ```sh
 git clone https://github.com/stephprobst/PlanJa.git
@@ -91,14 +91,42 @@ security fixes, ask a maintainer to review a temporary exception in
 [scripts/check_release_age.py](https://github.com/stephprobst/PlanJa/blob/main/scripts/check_release_age.py) with the
 lockfile change. Remove the entry when the wait ends.
 
-Keep all runtime dependency versions in `pyproject.toml` in sync with
-`uv.lock`, including indirect dependencies.
-Wheel installers use the versions in `pyproject.toml`. Review the licences
-and run `uv run python scripts/notices.py` to update the bundled notices.
+Keep all Python runtime versions in `pyproject.toml` in sync with
+`uv.lock`, including indirect dependencies. Wheel installers use these pins.
 
-Keep [THIRD_PARTY.md](https://github.com/stephprobst/PlanJa/blob/main/THIRD_PARTY.md)
-with copies of PlanJa. The [website notices](third-party.md) also include
-the licences from the installed Zensical theme.
+1. Run `python scripts/check_release_age.py`. It checks the locked files,
+   release dates and declared licences against PyPI and npm. CI lists
+   added versions with their licences and reports removed versions.
+2. Review the changed packages, including indirect ones. Compare their
+   licence files, notices and bundled code with the previous releases.
+   Ask a maintainer to review unfamiliar terms. Record the evidence in the
+   pull request. Only add a version-specific exception to
+   `scripts/check_release_age.py` when a declaration leaves the terms unclear.
+3. Run `npm ci --ignore-scripts --prefix frontend` and
+   `npm run build --prefix frontend`. The build regenerates
+   [THIRD_PARTY.md](https://github.com/stephprobst/PlanJa/blob/main/THIRD_PARTY.md)
+   and embeds it in the standalone viewer. Commit any changes to the file.
+   Keep it with copies of PlanJa.
+4. If the documentation theme changes its JavaScript dependencies, run
+   `uv run --locked --group docs python scripts/build_docs.py --refresh-theme`.
+   Review and commit `scripts/theme/package-lock.json`. Normal builds use
+   this lock to read npm licence files with install scripts disabled.
+   Check the [website notices](third-party.md) for additional bundled code
+   or images. The theme lists its direct libraries. npm resolves their
+   indirect dependencies, so their versions may differ from the theme build.
+
+## Check the release inventory
+
+After [building the package](#build-a-package), use the CycloneDX CLI
+version in CI on Linux and run `uv run --locked python -m scripts.sbom`.
+This repeats the registry checks locally. CI reuses the results.
+
+Each GitHub release includes a CycloneDX software bill of materials
+(SBOM) from `dist/sbom/`. It covers the Python wheel's runtime dependencies
+across platforms, npm's production dependency tree and the embedded
+Excalifont files. It can include unused packages. Build tools and the
+documentation site have separate notices. PyPI receives the wheel and
+source archive.
 
 ## Submit a change
 

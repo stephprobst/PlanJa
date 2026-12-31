@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { build } from 'vite'
 
@@ -8,8 +9,16 @@ const styles = output.filter((item) => item.fileName.endsWith('.css'))
 if (scripts.length !== 1 || styles.length !== 1) throw new Error('Expected one script and one stylesheet')
 const script = scripts[0].code
 const css = styles[0].source
+// Read licence headers before minification strips them from the shipped code.
+const modules = Object.entries(scripts[0].modules)
+  .filter(([id, info]) => info.renderedLength && !id.startsWith('\0') && id.includes('/node_modules/'))
+  .map(([id]) => id)
+execFileSync('uv', ['run', '--no-project', 'python', 'scripts/notices.py'], {
+  cwd: '..', input: JSON.stringify(modules), stdio: ['pipe', 'inherit', 'inherit'],
+})
 const license = readFileSync('../LICENSE', 'utf8')
 const notices = readFileSync('../THIRD_PARTY.md', 'utf8')
+if (/<\/script/i.test(license + notices)) throw new Error('Review embedded HTML in the licence notices')
 const html = `<!doctype html>
 <html lang="en">
 <head>

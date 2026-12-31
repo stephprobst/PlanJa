@@ -1,6 +1,8 @@
-"""Run from the repository root after npm ci --prefix frontend."""
+"""Generate the browser notices from the lockfile and Vite module paths."""
 
 import json
+import re
+import sys
 from collections import defaultdict
 from pathlib import Path
 from textwrap import dedent
@@ -13,30 +15,78 @@ generators = {"tailwindcss", "vite", "esbuild", "rollup"}
 def read_license(path: Path, version: str) -> str:
     if json.loads((path / "package.json").read_bytes())["version"] != version:
         raise ValueError(f"Run npm ci to install {path.name} {version}.")
-    files = [p for p in path.iterdir() if p.stem.lower() == "license"]
-    if len(files) != 1:
+    files = sorted(
+        p
+        for p in path.iterdir()
+        if p.stem.lower() in {"license", "notice", "copying", "copyrightnotice"}
+    )
+    if not files:
         raise ValueError(f"Review the license files in {path}.")
-    text = files[0].read_text(encoding="utf-8")
+    text = "\n\n".join(dedent(p.read_text(encoding="utf-8")).strip() for p in files)
+    if not text:
+        raise ValueError(f"Missing licence text for {path}.")
     if path.name in {"vite", "rollup"}:
-        # The build tools themselves and their own dependencies stay on disk.
-        text = text.split("# Licenses of bundled dependencies")[0]
-    return dedent(text).strip()
+        # Vite emits a helper from the CommonJS plugin into the bundle.
+        core, _, bundled = text.partition("# Licenses of bundled dependencies")
+        text = core.strip()
+        if path.name == "vite":
+            for section in bundled.split("\n## "):
+                if "@rollup/plugin-commonjs" in section.split("\n")[0]:
+                    text += "\n\n@rollup/plugin-commonjs\n\n" + "\n".join(
+                        line.removeprefix("> ").rstrip()
+                        for line in section.splitlines()
+                        if line.startswith(">")
+                    )
+    return text
 
 
-def notices() -> str:
+def source_notice(source: str) -> str:
+    """Keep full licence headers, including those in vendored browser code."""
+    header = re.match(r"\s*(/\*.*?\*/|(?://[^\n]*\n)+)", source, re.DOTALL)
+    if not header or not re.search(
+        "permission|redistribution", header[1], re.IGNORECASE
+    ):
+        return ""
+    text = header[1].removeprefix("/*").removesuffix("*/")
+    return re.sub(r"^(?:\s*\*|//) ?", "", text, flags=re.MULTILINE).strip()
+
+
+def notices(modules: list[str]) -> str:
     packages = json.loads((frontend / "package-lock.json").read_bytes())["packages"]
+    headers: dict[str, set[str]] = defaultdict(set)
+    for filename in modules:
+        path = Path(filename)
+        location = path.relative_to(frontend.resolve()).as_posix()
+        key = next(
+            (
+                parent.as_posix()
+                for parent in Path(location).parents
+                if parent.as_posix() in packages
+            ),
+            None,
+        )
+        if not key:
+            raise ValueError(f"Untracked browser module {location}.")
+        headers[key].add(source_notice(path.read_text(encoding="utf-8")))
     groups: dict[str, list[str]] = defaultdict(list)
     for key, package in packages.items():
         name = key.split("node_modules/")[-1]
-        if not key or (package.get("dev") and name not in generators):
+        if not key or (
+            package.get("dev") and key not in headers and name not in generators
+        ):
             continue
         version = package["version"]
-        groups[read_license(frontend / key, version)].append(f"{name} {version}")
+        text = read_license(frontend / key, version)
+        for header in sorted(headers[key]):
+            if header not in text:
+                text += "\n\n" + header
+        groups[text].append(f"{name} {version}")
 
     font_license = frontend / "src/excalifont/LICENSE"
-    groups[font_license.read_text(encoding="utf-8").strip()].append(
-        "Excalifont Regular 1.000"
-    )
+    font_terms = font_license.read_text(encoding="utf-8").strip()
+    if "SIL OPEN FONT LICENSE Version 1.1" not in font_terms:
+        raise ValueError("Review the Excalifont licence before building the viewer.")
+    groups[font_terms].append("Excalifont Regular")
 
     sections = [
         "# Third-party notices",
@@ -65,4 +115,6 @@ def notices() -> str:
 
 
 if __name__ == "__main__":
-    Path("THIRD_PARTY.md").write_text(notices(), encoding="utf-8", newline="\n")
+    Path("THIRD_PARTY.md").write_text(
+        notices(json.load(sys.stdin)), encoding="utf-8", newline="\n"
+    )

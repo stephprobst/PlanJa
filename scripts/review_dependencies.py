@@ -1,6 +1,7 @@
 """Check newly locked package versions against GitHub's reviewed advisories."""
 
 import json
+import os
 import subprocess
 import sys
 import tomllib
@@ -32,8 +33,20 @@ def review(base: str) -> bool:
         ".[] | select(.withdrawn_at == null) | [.severity, .html_url, .summary] | @tsv"
     )
     passed = True
-    for ecosystem, path in [("pip", "uv.lock"), ("npm", "frontend/package-lock.json")]:
-        added = packages("HEAD", path) - packages(base, path)
+    licences = json.loads(os.getenv("LICENCES", "{}"))
+    for ecosystem, path in [
+        ("pip", "uv.lock"),
+        ("npm", "frontend/package-lock.json"),
+        ("npm", "scripts/theme/package-lock.json"),
+    ]:
+        previous = packages(base, path)
+        current = packages("HEAD", path)
+        added = current - previous
+        registry = "pypi" if ecosystem == "pip" else "npm"
+        for name in sorted(previous - current):
+            print(f"Removed {path} {name}")
+        for name in sorted(added):
+            print(f"Added {path} {name} {licences.get(registry + '/' + name, '')}")
         print(f"Checking {len(added)} new package versions in {path}.", flush=True)
         for group in batched(sorted(added), 25):
             # Let GitHub match version ranges. A failed API call fails the job.

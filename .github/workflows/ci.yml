@@ -17,6 +17,8 @@ permissions:
 
 jobs:
   dependency-age:
+    outputs:
+      licences: ${{ steps.registry.outputs.licences }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -24,6 +26,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Check release dates and dependency licences
+        id: registry
         run: python3 scripts/check_release_age.py
 
   test:
@@ -55,6 +58,7 @@ jobs:
           enable-cache: ${{ ! inputs.release }}
       - name: Build the frontend
         run: |
+          npm --version
           npm ci --ignore-scripts --prefix frontend
           npm run build --prefix frontend
       - name: Check Python
@@ -65,9 +69,7 @@ jobs:
           uv run --locked ty check
       - name: Check third-party notices
         if: runner.os == 'Linux'
-        run: |
-          uv run --locked python scripts/notices.py
-          git diff --exit-code -- THIRD_PARTY.md
+        run: git diff --exit-code -- THIRD_PARTY.md
       - name: Run tests
         run: uv run --locked coverage run -m pytest
       - name: Check the coverage badge
@@ -91,36 +93,9 @@ jobs:
           echo "$PWD" >> "$GITHUB_PATH"
       - name: Generate and validate the release SBOM
         if: runner.os == 'Linux'
-        run: |
-          version=$(uv version --short)
-          work=$(mktemp -d)
-          mkdir -p "$work/frontend" dist/sbom
-          output="dist/sbom/planja-$version.cdx.json"
-
-          uv export --locked --no-dev --format cyclonedx1.5 > "$work/python.json"
-
-          # npm needs a version. Keep pyproject.toml as the only version source.
-          cp frontend/package{,-lock}.json "$work/frontend/"
-          npm pkg set --prefix "$work/frontend" version="$version"
-          npm sbom --prefix "$work/frontend" --package-lock-only --omit=dev \
-            --sbom-format cyclonedx > "$work/npm.json"
-          cyclonedx add files --input-file "$work/npm.json" --output-file "$work/browser.json" \
-            --base-path frontend --include 'src/excalifont/*.woff2'
-
-          cyclonedx merge --hierarchical --name planja --version "$version" \
-            --input-files "$work/python.json" "$work/browser.json" \
-            --output-version v1_5 --output-file "$work/merged.json"
-
-          # Fill licence gaps in the native exports before schema validation.
-          licence=$(uv run --locked --no-sync python -c 'from importlib.metadata import metadata; print(metadata("planja")["License-Expression"])')
-          jq --arg licence "$licence" --slurpfile reviewed scripts/licences.json '
-            (.metadata.component, .components[]).licenses //= [{license: {id: $licence}}] |
-            (.components[].components[] | select(.type == "file")).licenses //= [{license: {id: "OFL-1.1"}}] |
-            (.components[].components[] | select(.purl? | strings | startswith("pkg:pypi/"))) |=
-              (.licenses //= [{license: {name: ($reviewed[0].pypi[.name] // error("Review " + .name))}}])
-          ' "$work/merged.json" > "$output"
-          cyclonedx validate --input-file "$output" --input-version v1_5 --fail-on-errors
-          jq -e '(.components | length == 2) and all(.components[]; .components | length > 0)' "$output"
+        env:
+          LICENCES: ${{ needs.dependency-age.outputs.licences }}
+        run: uv run --locked python -m scripts.sbom
       - name: Save the release inventory
         if: inputs.release && runner.os == 'Linux'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -139,6 +114,7 @@ jobs:
           if-no-files-found: error
 
   dependency-review:
+    needs: dependency-age
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -151,5 +127,6 @@ jobs:
       - name: Check new package versions against GitHub advisories
         env:
           GH_TOKEN: ${{ github.token }}
+          LICENCES: ${{ needs.dependency-age.outputs.licences }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: python3 scripts/review_dependencies.py "$BASE_SHA"

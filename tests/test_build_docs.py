@@ -57,34 +57,39 @@ def test_missing_or_unknown_version(
     assert expected in note
 
 
-MANIFEST = """Package: clipboard@2.0.11
-License: MIT
-Package: escape-html@1.0.3
-License: MIT
-Package: focus-visible@5.2.1
-License: W3C
-Package: rxjs@7.8.2
-License: Apache-2.0
-"""
-
-
-def test_theme_licences_cover_the_javascript_manifest() -> None:
-    licences = build_docs.javascript_licences(MANIFEST)
-    assert "Apache License" in licences["rxjs@7.8.2"]
-    assert "W3C" in licences["focus-visible@5.2.1"]
-    for package in ("clipboard@2.0.11", "escape-html@1.0.3"):
-        assert "Permission is hereby granted" in licences[package]
-
-
-@pytest.mark.parametrize(
-    "manifest",
-    [
+def test_theme_manifest_uses_exact_releases_and_terms() -> None:
+    manifest = "Package: @scope/example@1.2.3\nLicense: MIT\n"
+    assert build_docs.theme_packages(manifest) == {"@scope/example": ("1.2.3", "MIT")}
+    for invalid in (
         "",
-        MANIFEST.replace("7.8.2", "8.0.0"),
-        MANIFEST.replace("W3C", "MIT"),
-        MANIFEST + "Package: extra@1.0.0\nLicense: MIT\n",
-    ],
-)
-def test_unreviewed_theme_libraries_fail_the_build(manifest: str) -> None:
-    with pytest.raises(ValueError, match="Review"):
-        build_docs.javascript_licences(manifest)
+        manifest * 2,
+        manifest.splitlines()[0],
+        manifest.replace("1.2.3", "latest"),
+    ):
+        with pytest.raises(ValueError, match="manifest"):
+            build_docs.theme_packages(invalid)
+
+
+def test_read_upstream_notices_and_linked_w3c_terms(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="licence"):
+        build_docs.theme_text(tmp_path, "MIT")
+    (tmp_path / "LICENSE.md").write_text("See 2015/copyright-software-and-document")
+    (tmp_path / "NOTICE").write_text("Original author")
+    text = build_docs.theme_text(tmp_path, "W3C")
+    assert "Original author" in text
+    assert "2015/copyright-software-and-document" in text
+    assert "W3C Software and Document Short Notice" in text
+
+
+def test_stale_theme_lock_fails_before_install(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(build_docs, "THEME", tmp_path)
+    (tmp_path / "package-lock.json").write_text(
+        '{"packages":{"":{"dependencies":{"example":"1.0.0"}},'
+        '"node_modules/example":{"version":"1.0.0","license":"MIT"}}}'
+    )
+    with pytest.raises(ValueError, match="refresh-theme"):
+        build_docs.javascript_licences("Package: example@2.0.0\nLicense: MIT", False)
+    with pytest.raises(ValueError, match="declaration"):
+        build_docs.javascript_licences("Package: example@1.0.0\nLicense: ISC", False)

@@ -2,6 +2,7 @@
 
 import gzip
 import json
+import os
 import sys
 import time
 import tomllib
@@ -51,25 +52,50 @@ def python_licence(info: dict) -> str:
     )
 
 
-def review_licences(packages: list[dict], reviewed: dict) -> list[str]:
-    changes = []
-    unused = {registry: set(names) for registry, names in reviewed.items()}
-    for pkg in packages:
-        registry = "pypi" if "source" in pkg else "npm"
-        name = pkg["name"]
-        unused[registry].discard(name)
-        previous = reviewed[registry].get(name)
-        current = pkg.get("license")
-        if not isinstance(current, str) or not current.strip() or current != previous:
-            changes.append(
-                f"Review {registry} {name}@{pkg['version']}. "
-                f"Approved licence {previous or '(new package)'!r}, "
-                f"declared licence {current or '(missing)'!r}."
-            )
-    for registry, names in unused.items():
-        for name in sorted(names):
-            changes.append(f"Remove {registry} {name} from the licence list.")
-    return changes
+# Review new terms once, regardless of how many packages declare them.
+ALLOWED = {
+    "0BSD",
+    "Apache-2.0",
+    "Apache-2.0 OR BSD-2-Clause",
+    "BlueOak-1.0.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "MIT",
+    "MPL-2.0",
+    "PSF-2.0",
+    "W3C",
+}
+LEGACY = {
+    "MIT License": "MIT",
+    "ISC License": "ISC",
+    "Mozilla Public License 2.0 (MPL 2.0)": "MPL-2.0",
+}
+# Generic classifiers omit the variant. These come from the named wheels.
+REVIEWED = {
+    ("colorama", "0.4.6", "BSD License"): "BSD-3-Clause",
+    ("jinja2", "3.1.6", "BSD License"): "BSD-3-Clause",
+    ("trove-classifiers", "2026.9.21.13", "Apache Software License"): "Apache-2.0",
+}
+
+
+def licence(pkg: dict) -> str:
+    raw = pkg.get("license")
+    if not isinstance(raw, str) or not raw.strip():
+        raise ValueError("Missing licence declaration.")
+    value = raw.strip()
+    if "source" in pkg:
+        value = REVIEWED.get(
+            (pkg["name"], pkg["version"], value), LEGACY.get(value, value)
+        )
+    # Shipping MPL code in minified JavaScript needs a source distribution plan.
+    if value == "MPL-2.0" and "source" not in pkg and not pkg.get("dev"):
+        raise ValueError(
+            "Review source distribution for this MPL-2.0 browser dependency."
+        )
+    if value not in ALLOWED:
+        raise ValueError(f"Review the licence {raw!r}.")
+    return value
 
 
 def python_upload(pkg: dict) -> datetime:
@@ -114,11 +140,12 @@ def locked_packages() -> list[dict]:
         for pkg in python["package"]
         if not (pkg["name"] == "planja" and pkg["source"] == {"editable": "."})
     ]
-    npm = json.loads((ROOT / "frontend/package-lock.json").read_bytes())
-    for path, pkg in npm["packages"].items():
-        if path:
-            pkg.setdefault("name", path.split("node_modules/")[-1])
-            packages.append(pkg)
+    for folder in ("frontend", "scripts/theme"):
+        npm = json.loads((ROOT / folder / "package-lock.json").read_bytes())
+        for path, pkg in npm["packages"].items():
+            if path:
+                pkg.setdefault("name", path.split("node_modules/")[-1])
+                packages.append(pkg)
     return packages
 
 
@@ -137,16 +164,27 @@ def check(pkg: dict, now: datetime) -> str | None:
     return None
 
 
-if __name__ == "__main__":
+def verify(packages: list[dict]) -> dict[str, str]:
     now = datetime.now(UTC)
-    packages = locked_packages()
     print(f"Checking {len(packages)} locked packages against PyPI and npm.", flush=True)
     with ThreadPoolExecutor(max_workers=8) as pool:
         errors = list(filter(None, pool.map(lambda pkg: check(pkg, now), packages)))
+    declarations = {}
+    for pkg in packages:
+        registry = "pypi" if "source" in pkg else "npm"
+        key = f"{registry}/{pkg['name']}@{pkg['version']}"
+        try:
+            declarations[key] = licence(pkg)
+        except ValueError as error:
+            errors.append(f"{key} {error}")
     if errors:
         sys.exit("\n".join(errors))
-    reviewed = json.loads((ROOT / "scripts/licences.json").read_bytes())
-    changes = review_licences(packages, reviewed)
-    if changes:
-        sys.exit("\n".join([*changes, "After review, update scripts/licences.json."]))
+    return declarations
+
+
+if __name__ == "__main__":
+    declarations = verify(locked_packages())
+    if output := os.getenv("GITHUB_OUTPUT"):
+        with open(output, "a", encoding="utf-8") as stream:
+            print("licences=" + json.dumps(declarations), file=stream)
     print("All locked packages passed the release age and licence checks.")

@@ -97,24 +97,29 @@ def test_python_licence(info: dict, expected: str) -> None:
     assert age.python_licence(info) == expected
 
 
-def test_review_new_changed_and_missing_licences() -> None:
-    reviewed = {"npm": {"same": "MIT", "changed": "MIT"}, "pypi": {"same": "ISC"}}
-    packages = [
-        {"name": "same", "version": "2", "license": "MIT"},
-        {"name": "same", "version": "2", "license": "ISC", "source": {}},
-        {"name": "new", "version": "1", "license": "MIT"},
-        {"name": "changed", "version": "2", "license": "ISC"},
-        {"name": "unknown", "version": "1", "source": {}},
-    ]
-    new, changed, missing = age.review_licences(packages, reviewed)
-    assert "npm new@1" in new and "new package" in new
-    assert "npm changed@2" in changed and "MIT" in changed and "ISC" in changed
-    assert "pypi unknown@1" in missing and "missing" in missing
+@pytest.mark.parametrize("raw", [None, "", "unknown", "GPL-3.0-only", "BSD License"])
+def test_unreviewed_terms_fail(raw: str | None) -> None:
+    with pytest.raises(ValueError, match="licence"):
+        age.licence({"source": {}, "name": "new", "version": "1", "license": raw})
 
 
-def test_removed_packages_need_fresh_review_if_they_return() -> None:
-    changes = age.review_licences([], {"npm": {"old": "MIT"}, "pypi": {}})
-    assert len(changes) == 1 and "npm old" in changes[0]
+def test_licences_follow_terms_and_only_override_reviewed_releases() -> None:
+    assert age.licence({"license": "MIT"}) == "MIT"
+    assert (
+        age.licence(
+            {"source": {}, "name": "other", "version": "1", "license": "ISC License"}
+        )
+        == "ISC"
+    )
+    pkg = {
+        "source": {},
+        "name": "colorama",
+        "version": "0.4.6",
+        "license": "BSD License",
+    }
+    assert age.licence(pkg) == "BSD-3-Clause"
+    with pytest.raises(ValueError, match="Review"):
+        age.licence({**pkg, "version": "2"})
 
 
 def test_npm_registry_must_match_locked_licence(
