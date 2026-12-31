@@ -1,13 +1,18 @@
-# PlanJa
+# PlanJa — Project Planning as Code
 
-**Interactive project planning for technical project managers who haven't forgotten how to code.**
+*For project managers who haven't forgotten how to code.*
+
+Write your plan in YAML. Explore it as a dependency graph. Let your coding
+agents update the plan, then review their changes alongside your code in
+the same pull request.
+
+**Everything stays in sync. You stay in control.**
 
 ![CI](https://github.com/stephprobst/PlanJa/actions/workflows/ci.yml/badge.svg)
 ![Python coverage](https://raw.githubusercontent.com/stephprobst/PlanJa/main/.github/coverage.svg)
 
-PlanJa turns a YAML file into an interactive dependency map. Edit the plan
-in your text editor and watch the map update in your browser when you save.
-It runs locally and works offline without an account.
+Save the plan in your text editor and watch the map update in your browser.
+PlanJa runs locally and works offline without an account.
 
 [Documentation](https://stephprobst.github.io/PlanJa/) · [Get started](https://stephprobst.github.io/PlanJa/getting-started/) · [Interactive roadmap](https://stephprobst.github.io/PlanJa/roadmap/)
 
