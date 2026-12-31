@@ -67,7 +67,7 @@ dev = [
   "ruff==0.17.8",
   "ty==1.5.0",
 ]
-licenses = ["pip-licenses==6.0.2"]
+licenses = ["pip-licenses==5.5.5"]
 # Include the Windows runtime dependency in packages built on Linux.
 windows = ["colorama"]
 docs = [
@@ -77,11 +77,8 @@ docs = [
 [tool.pip-licenses]
 format = "plain-vertical"
 with-license-file = true
-allow-only = [
-  "MIT", "MIT License", "BSD License", "BSD-2-Clause", "BSD-3-Clause",
-  "Apache-2.0", "ISC License", "ISC License (ISCL)", "PSF-2.0",
-  "Mozilla Public License 2.0 (MPL 2.0)",
-]
+no-license-path = true
+allow-only = "MIT;MIT License;BSD License;BSD-2-Clause;BSD-3-Clause;Apache-2.0;ISC License (ISCL);PSF-2.0;Mozilla Public License 2.0 (MPL 2.0)"
 
 [tool.uv]
 exclude-newer = "7 days"
