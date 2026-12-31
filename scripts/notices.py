@@ -1,5 +1,6 @@
 """Generate the browser notices from the lockfile and Vite module paths."""
 
+import hashlib
 import json
 import re
 import sys
@@ -32,11 +33,17 @@ def read_license(path: Path, version: str) -> str:
         if path.name == "vite":
             for section in bundled.split("\n## "):
                 if "@rollup/plugin-commonjs" in section.split("\n")[0]:
-                    text += "\n\n@rollup/plugin-commonjs\n\n" + "\n".join(
+                    helper = "\n".join(
                         line.removeprefix("> ").rstrip()
                         for line in section.splitlines()
                         if line.startswith(">")
                     )
+                    if (
+                        "Copyright" in helper
+                        and "Permission is hereby granted" in helper
+                    ):
+                        return text + "\n\n@rollup/plugin-commonjs\n\n" + helper
+            raise ValueError("Review the CommonJS helper licence in Vite.")
     return text
 
 
@@ -51,8 +58,10 @@ def source_notice(source: str) -> str:
     return re.sub(r"^(?:\s*\*|//) ?", "", text, flags=re.MULTILINE).strip()
 
 
-def notices(modules: list[str]) -> str:
+def notices(modules: list[str]) -> tuple[str, list[str]]:
     packages = json.loads((frontend / "package-lock.json").read_bytes())["packages"]
+    for key, package in packages.items():
+        package.setdefault("name", key.split("node_modules/")[-1])
     headers: dict[str, set[str]] = defaultdict(set)
     for filename in modules:
         path = Path(filename)
@@ -67,17 +76,24 @@ def notices(modules: list[str]) -> str:
         )
         if not key:
             raise ValueError(f"Untracked browser module {location}.")
+        if packages[key].get("dev"):
+            raise ValueError(
+                f"Review the licence for {key}. The viewer includes this development dependency."
+            )
         headers[key].add(source_notice(path.read_text(encoding="utf-8")))
+    if not headers:
+        raise ValueError(
+            "Vite reported no bundled npm modules. Check the frontend build."
+        )
+    bundled = {f"{packages[key]['name']} {packages[key]['version']}" for key in headers}
     groups: dict[str, list[str]] = defaultdict(list)
     for key, package in packages.items():
-        name = key.split("node_modules/")[-1]
-        if not key or (
-            package.get("dev") and key not in headers and name not in generators
-        ):
+        name = package["name"]
+        if not key or (package.get("dev") and name not in generators):
             continue
         version = package["version"]
         text = read_license(frontend / key, version)
-        for header in sorted(headers[key]):
+        for header in sorted(headers.get(key, set())):
             if header not in text:
                 text += "\n\n" + header
         groups[text].append(f"{name} {version}")
@@ -111,10 +127,22 @@ def notices(modules: list[str]) -> str:
                 + "\n".join(f"- {name}" for name in names[1:])
             )
         sections.append(f"```text\n{text}\n```")
-    return "\n\n".join(sections) + "\n"
+    return "\n\n".join(sections) + "\n", sorted(bundled)
 
 
 if __name__ == "__main__":
-    Path("THIRD_PARTY.md").write_text(
-        notices(json.load(sys.stdin)), encoding="utf-8", newline="\n"
+    text, bundled = notices(json.load(sys.stdin))
+    Path("THIRD_PARTY.md").write_text(text, encoding="utf-8", newline="\n")
+    # Bind Vite's module list to the exact JavaScript file shipped in the wheel.
+    script = Path("src/planja/static") / sys.argv[1]
+    manifest = Path(".cache/browser.json")
+    manifest.parent.mkdir(exist_ok=True)
+    manifest.write_text(
+        json.dumps(
+            {
+                "sha256": hashlib.sha256(script.read_bytes()).hexdigest(),
+                "packages": bundled,
+            }
+        ),
+        encoding="utf-8",
     )

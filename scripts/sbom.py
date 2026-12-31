@@ -4,6 +4,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 from email.parser import BytesParser
@@ -23,7 +24,33 @@ def spdx(value: str) -> list[dict]:
     return [{"license": {"id": value}}]
 
 
-def wheel_contents(version: str) -> tuple[str, set[str], dict[str, str]]:
+def browser_packages(script: bytes, notices: str) -> set[str]:
+    path = Path(".cache/browser.json")
+    if not path.is_file():
+        raise ValueError(
+            "Run npm run build --prefix frontend before building the wheel."
+        )
+    manifest = json.loads(path.read_bytes())
+    bundled = set(manifest["packages"])
+    if not bundled or manifest["sha256"] != hashlib.sha256(script).hexdigest():
+        raise ValueError(
+            "Rebuild the frontend and the wheel. The JavaScript inventory is stale."
+        )
+    # Each notice names one package in its heading and may list others below it.
+    labels = {
+        line.split(" ", 1)[1]
+        for section in notices.split("```")[::2]
+        for line in section.splitlines()
+        if line.startswith(("## ", "- "))
+    }
+    if missing := bundled - labels:
+        raise ValueError(
+            f"Add notices to THIRD_PARTY.md for {', '.join(sorted(missing))}."
+        )
+    return bundled
+
+
+def wheel_contents(version: str) -> tuple[str, set[str], dict[str, str], set[str]]:
     with ZipFile(f"dist/planja-{version}-py3-none-any.whl") as wheel:
         metadata = BytesParser().parsebytes(
             wheel.read(f"planja-{version}.dist-info/METADATA")
@@ -35,6 +62,14 @@ def wheel_contents(version: str) -> tuple[str, set[str], dict[str, str]]:
                 f"pypi/{canonicalize_name(req.name)}@{str(req.specifier).removeprefix('==')}"
             )
         standalone = wheel.read("planja/static/standalone.html")
+        scripts = [name for name in wheel.namelist() if name.endswith(".js")]
+        if len(scripts) != 1:
+            raise ValueError("Expected one JavaScript bundle in the wheel.")
+        script = wheel.read(scripts[0])
+        # Match the escaping in frontend/build.mjs.
+        inline = re.sub(b"</script", rb"<\\/script", script, flags=re.IGNORECASE)
+        if b'<script type="module">' + inline + b"</script>" not in standalone:
+            raise ValueError("The offline viewer has a different JavaScript bundle.")
         css = b"".join(
             wheel.read(name) for name in wheel.namelist() if name.endswith(".css")
         )
@@ -42,6 +77,9 @@ def wheel_contents(version: str) -> tuple[str, set[str], dict[str, str]]:
             text = wheel.read(f"planja-{version}.dist-info/licenses/{name}")
             if text != Path(name).read_bytes() or text not in standalone:
                 raise ValueError(f"Stale or missing {name} in the viewer.")
+        bundled = browser_packages(
+            script, Path("THIRD_PARTY.md").read_text(encoding="utf-8")
+        )
     fonts = {}
     for path in Path("frontend/src/excalifont").glob("*.woff2"):
         data = path.read_bytes()
@@ -50,19 +88,22 @@ def wheel_contents(version: str) -> tuple[str, set[str], dict[str, str]]:
         fonts[path.name] = hashlib.sha256(data).hexdigest()
     if not metadata["License-Expression"]:
         raise ValueError("The wheel has no licence expression.")
-    return str(metadata["License-Expression"]), pins, fonts
+    return str(metadata["License-Expression"]), pins, fonts, bundled
 
 
-def finalize(bom: dict, project: str, fonts: dict[str, str]) -> None:
+def finalize(bom: dict, project: str, fonts: dict[str, str], bundled: set[str]) -> None:
     root = bom["metadata"]["component"]
     root["purl"] = f"pkg:pypi/planja@{root['version']}"
     root["licenses"] = spdx(project)
     files = {}
+    npm = set()
     for group in bom["components"]:
         # The private frontend is part of the wheel.
         if group.get("purl") == f"pkg:npm/planja@{root['version']}":
             del group["purl"]
         for item in group["components"]:
+            if item.get("purl", "").startswith("pkg:npm/"):
+                npm.add(f"{item['name']} {item['version']}")
             if item["type"] == "file" and item["name"] in fonts:
                 item["licenses"] = spdx("OFL-1.1")
                 files[item["name"]] = next(
@@ -70,11 +111,13 @@ def finalize(bom: dict, project: str, fonts: dict[str, str]) -> None:
                 )
     if not fonts or files != fonts:
         raise ValueError("Font inventory differs from the viewer.")
+    if missing := bundled - npm:
+        raise ValueError(f"The SBOM omits {', '.join(sorted(missing))}.")
 
 
 def build(work: Path, licences: dict[str, str]) -> Path:
     version = subprocess.check_output(["uv", "version", "--short"], text=True).strip()
-    project, pins, fonts = wheel_contents(version)
+    project, pins, fonts, bundled = wheel_contents(version)
     python = work / "python.json"
     npm = work / "npm.json"
     uv_export = ["uv", "export", "--locked", "--no-dev", "--format", "cyclonedx1.5"]
@@ -122,7 +165,7 @@ def build(work: Path, licences: dict[str, str]) -> Path:
     ], check=True)
     # fmt: on
     bom = json.loads(merged.read_bytes())
-    finalize(bom, project, fonts)
+    finalize(bom, project, fonts, bundled)
     output = Path(f"dist/sbom/planja-{version}.cdx.json")
     output.parent.mkdir(exist_ok=True)
     output.write_text(json.dumps(bom, indent=2) + "\n", encoding="utf-8")
