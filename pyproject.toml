@@ -5,12 +5,15 @@ build-backend = "hatchling.build"
 [project]
 name = "planja"
 version = "0.4.0"
-description = "Explore a local YAML project as an interactive dependency map"
+description = "Project Planning as Code. Write plans in YAML, explore dependencies and collaborate with coding agents."
 readme = "README.md"
 authors = [{ name = "Stephan Probst" }]
 keywords = [
   "project-management",
   "project-planning",
+  "planning-as-code",
+  "coding-agents",
+  "ai-agents",
   "dependency-graph",
   "visualization",
   "yaml",
