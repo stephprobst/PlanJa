@@ -1,7 +1,12 @@
-"""Check the waiting period without contacting either registry."""
+"""Check registry failures, release dates and licences offline."""
 
+import gzip
 import tomllib
 from datetime import UTC, datetime
+from email.message import Message
+from http.client import IncompleteRead
+from unittest.mock import MagicMock, Mock
+from urllib.error import HTTPError
 
 import pytest
 
@@ -10,6 +15,53 @@ from scripts import check_release_age as age
 NOW = datetime(2026, 1, 8, 12, tzinfo=UTC)
 CUTOFF = "2026-01-01T12:00:00Z"
 TOO_NEW = "2026-01-01T12:00:00.001Z"
+
+
+@pytest.mark.parametrize("partial", [IncompleteRead(b""), gzip.compress(b"{}")[:-4]])
+def test_retry_interrupted_registry_response(
+    monkeypatch: pytest.MonkeyPatch, partial: IncompleteRead | bytes
+) -> None:
+    response = MagicMock()
+    response.__enter__.return_value = response
+    response.headers = {"Content-Encoding": "gzip"}
+    response.read.side_effect = [partial, gzip.compress(b'{"ok": true}')]
+    monkeypatch.setattr(age, "urlopen", Mock(return_value=response))
+    sleep = Mock()
+    monkeypatch.setattr(age.time, "sleep", sleep)
+    assert age.metadata("https://example.org") == {"ok": True}
+    sleep.assert_called_once_with(1)
+
+
+@pytest.mark.parametrize(
+    ("code", "retry_after", "waits"),
+    [(404, "", []), (429, "5", [5, 5]), (429, "300", []), (503, "", [1, 2])],
+)
+def test_registry_failure_stops_with_package_name(
+    monkeypatch: pytest.MonkeyPatch, code: int, retry_after: str, waits: list[int]
+) -> None:
+    headers = Message()
+    headers["Retry-After"] = retry_after
+    error = HTTPError("https://example.org", code, "Failed", headers, None)
+    request = Mock(side_effect=error)
+    monkeypatch.setattr(age, "urlopen", request)
+    delays = []
+    monkeypatch.setattr(age.time, "sleep", delays.append)
+    problem = age.check({"name": "example", "version": "1"}, NOW)
+    assert problem and "npm example@1" in problem and str(code) in problem
+    assert delays == waits
+    assert request.call_count == len(waits) + 1
+
+
+def test_repeated_truncation_fails_verification(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    request = Mock(side_effect=IncompleteRead(b""))
+    monkeypatch.setattr(age, "urlopen", request)
+    monkeypatch.setattr(age.time, "sleep", Mock())
+    pkg = {"name": "example", "version": "1", "license": "MIT"}
+    with pytest.raises(SystemExit, match="npm example@1.*3 attempts"):
+        age.verify([pkg])
+    assert request.call_count == 3
 
 
 def test_package_managers_apply_the_wait_when_updating() -> None:

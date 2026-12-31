@@ -6,9 +6,13 @@ import os
 import sys
 import time
 import tomllib
+import zlib
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
+from email.utils import parsedate_to_datetime
+from http.client import IncompleteRead
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
@@ -22,21 +26,52 @@ SECURITY_EXCEPTIONS: tuple[str, ...] = (
 )
 
 
+def retry_delay(error: HTTPError, default: int) -> float:
+    value = error.headers.get("Retry-After", "").strip()
+    if value.isdigit():
+        return max(default, int(value))
+    if value:
+        try:
+            until = parsedate_to_datetime(value)
+            return max(default, (until - datetime.now(UTC)).total_seconds())
+        except (TypeError, ValueError, OverflowError):
+            pass
+    return default
+
+
 def metadata(url: str) -> dict:
     request = Request(url, headers={"Accept-Encoding": "gzip"})
-    attempts = 0
+    attempt = 1
     while True:
+        delay: float = attempt
         try:
             with urlopen(request, timeout=20) as response:
                 data = response.read()
                 if response.headers.get("Content-Encoding") == "gzip":
                     data = gzip.decompress(data)
                 return json.loads(data)
-        except OSError:
-            if attempts == 2:
+        except HTTPError as error:
+            error.close()
+            if error.code not in {408, 429, 500, 502, 503, 504} or attempt == 3:
                 raise
-            time.sleep(2**attempts)
-            attempts += 1
+            delay = retry_delay(error, attempt)
+            if delay > 30:
+                raise OSError(
+                    f"HTTP {error.code}. Retry in {delay:.0f} seconds."
+                ) from error
+        except (
+            OSError,
+            IncompleteRead,
+            EOFError,
+            zlib.error,
+            json.JSONDecodeError,
+        ) as error:
+            if attempt == 3:
+                raise OSError(
+                    f"Registry request failed after 3 attempts. {error}"
+                ) from error
+        time.sleep(delay)
+        attempt += 1
 
 
 def python_licence(info: dict) -> str:
