@@ -63,6 +63,11 @@ jobs:
           uv run --locked ruff check
           uv run --locked ruff format --check
           uv run --locked ty check
+      - name: Check third-party notices
+        if: runner.os == 'Linux'
+        run: |
+          uv run --locked python scripts/notices.py
+          git diff --exit-code -- THIRD_PARTY.md
       - name: Run tests
         run: uv run --locked coverage run -m pytest
       - name: Check the coverage badge
