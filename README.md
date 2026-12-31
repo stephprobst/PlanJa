@@ -1,5 +1,7 @@
 # PlanJa — Project Planning as Code
 
+*For project managers who haven't forgotten how to code.*
+
 Write your plan in YAML. Explore it as a dependency graph. Let your coding
 agents update the plan, then review their changes alongside your code in
 the same pull request.
