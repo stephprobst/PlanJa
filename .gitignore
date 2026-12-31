@@ -225,4 +225,5 @@ __marimo__/
 .cache/
 node_modules/
 /src/planja/static/
+/docs/licenses/
 .planja/

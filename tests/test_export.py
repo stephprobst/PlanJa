@@ -42,7 +42,15 @@ def test_export_includes_status_and_only_public_data(tmp_path: Path) -> None:
     assert {p: p.read_bytes() for p in project.rglob("*") if p.is_file()} == before
     html = output.read_text(encoding="utf-8")
     assert "<style>" in html and '<script type="module">' in html
-    assert "default-src 'none'" in html and "Third-party notices" in html
+    assert "default-src 'none'" in html
+    root = Path(__file__).parents[1]
+    notices = (root / "docs/licenses/frontend.txt").read_text(encoding="utf-8").strip()
+    viewer = (root / "src/planja/static/index.html").read_text(encoding="utf-8")
+    for page in (viewer, html):
+        credits = page.split('<script type="text/plain" id="licenses">')[1].split(
+            "</script>"
+        )[0]
+        assert notices and notices in credits
     assert "</ScRiPt>" not in html
     data = snapshot(html)
     assert data["settings"]["locked"] and data["settings"]["statusOpen"]

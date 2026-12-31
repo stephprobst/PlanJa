@@ -2,7 +2,11 @@
   "name": "planja",
   "private": true,
   "type": "module",
-  "scripts": {"build": "tsc --noEmit && node build.mjs"},
+  "scripts": {
+    "build": "tsc --noEmit && node build.mjs && npm run licenses:pypi && npm run licenses:docs",
+    "licenses:pypi": "cd .. && uv run --locked --isolated --no-dev --group windows --group licenses pip-licenses --ignore-packages planja > docs/licenses/pypi.txt",
+    "licenses:docs": "cd .. && uv run --locked --isolated --only-group docs --only-group licenses pip-licenses > docs/licenses/docs.txt"
+  },
   "dependencies": {
     "@dagrejs/dagre": "1.1.8",
     "@xyflow/react": "12.12.1",
@@ -17,6 +21,7 @@
     "@tailwindcss/vite": "4.3.5",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
+    "rollup-plugin-license": "3.8.0",
     "tailwindcss": "4.3.5",
     "typescript": "5.9.3",
     "vite": "7.3.8"

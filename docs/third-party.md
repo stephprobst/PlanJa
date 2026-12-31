@@ -5,15 +5,9 @@ search:
 
 # Third-party notices
 
-Jump to [PlanJa dependencies](#planja-dependencies) or
-[documentation dependencies](#documentation-dependencies).
+These notices use the licences that packages declare. They may omit
+assets that packages bundle without listing them separately.
 
-## PlanJa dependencies
-
---8<-- "planja-notices.md"
-
-## Documentation dependencies
-
-These notices cover the theme, scripts and icons used on this website.
-
---8<-- "theme-notices.md"
+- [Documentation](licenses/docs.txt)
+- [Browser viewer and standalone HTML](licenses/frontend.txt)
+- [Python package on PyPI](licenses/pypi.txt)

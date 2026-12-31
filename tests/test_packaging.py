@@ -15,15 +15,10 @@ def test_package_contents(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
     project = tmp_path / ".cache" / "checkout"
     project.mkdir(parents=True)
     monkeypatch.chdir(project)
-    for name in (
-        "pyproject.toml",
-        ".gitignore",
-        "README.md",
-        "LICENSE",
-        "THIRD_PARTY.md",
-    ):
+    for name in ("pyproject.toml", ".gitignore", "README.md", "LICENSE"):
         shutil.copyfile(ROOT / name, name)
 
+    notices = {"docs/licenses/frontend.txt", "docs/licenses/pypi.txt"}
     examples = {"examples/config.yaml", "examples/project.yaml"}
     app = {
         "planja/__init__.py",
@@ -48,12 +43,13 @@ def test_package_contents(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
         "demo/project.yaml",
         "demo/status.md",
         "examples/status.md",
-        "THIRD_PARTY-draft.md",
+        "docs/licenses/docs.txt",
+        "docs/licenses/draft.txt",
         "src/planja/.env",
         "src/planja/resources/agents/notes.md",
         "src/planja/static/notes.md",
     }
-    for name in source | private:
+    for name in source | notices | private:
         path = Path(name)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("test file")
@@ -61,7 +57,7 @@ def test_package_contents(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
     out = tmp_path / "dist"
     with tarfile.open(out / build_sdist(str(out))) as archive:
         files = {name.split("/", 1)[1] for name in archive.getnames()}
-        assert source | {"LICENSE", "THIRD_PARTY.md"} <= files
+        assert source | notices | {"LICENSE"} <= files
         assert files.isdisjoint(private)
 
     with ZipFile(out / build_wheel(str(out))) as wheel:
@@ -70,11 +66,8 @@ def test_package_contents(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
             "planja/" + name for name in examples
         }
         assert {
-            name.split("/licenses/")[1] for name in files if "/licenses/" in name
-        } == {
-            "LICENSE",
-            "THIRD_PARTY.md",
-        }
+            name.split("/licenses/", 1)[1] for name in files if "/licenses/" in name
+        } == notices | {"LICENSE"}
 
     Path("src/planja/static/index.html").unlink()
     for build in (build_sdist, build_wheel):

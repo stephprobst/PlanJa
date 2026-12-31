@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import {
   Background,
   BaseEdge,
@@ -17,6 +17,32 @@ import { matches, type Layout, type Plan, type Settings } from './plan'
 
 const nodeTypes = { card: MapCard, annotation: MapAnnotation }
 const snap: [number, number] = [20, 20]
+const licenceText = document.getElementById('licenses')?.textContent
+
+function Licences() {
+  const dialog = useRef<HTMLDialogElement>(null)
+  if (!licenceText) return null
+  return (
+    <>
+      <button className="licence-link" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>
+        Third-party licences
+      </button>
+      <dialog
+        ref={dialog}
+        className="licences"
+        aria-labelledby="licence-title"
+        closedby="any"
+        onKeyDown={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between">
+          <h2 id="licence-title" className="text-xl font-semibold">Third-party licences</h2>
+          <button onClick={() => dialog.current?.close()}>Close</button>
+        </div>
+        <pre tabIndex={0}>{licenceText}</pre>
+      </dialog>
+    </>
+  )
+}
 
 function Arrow(props: EdgeProps) {
   const { sourceX: x, sourceY: y, targetX: tx, targetY: ty, data } = props
@@ -208,6 +234,7 @@ export function MapView({
         {zoom > 0.28 && <Background gap={20} size={1.3} color="var(--dots)" />}
         {mini && <MiniMap position="bottom-left" pannable zoomable nodeColor="var(--line)" />}
       </ReactFlow>
+      <Licences />
       {notes.overlay}
       {!visible.size && !notes.nodes.length && (
         <div className="empty">

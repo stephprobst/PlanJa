@@ -33,7 +33,7 @@ jobs:
         with:
           version: '0.13.9'
           python-version: '3.12'
-      - name: Build the viewer
+      - name: Build the viewer and check third-party licences
         run: |
           npm ci --ignore-scripts --prefix frontend
           npm run build --prefix frontend
