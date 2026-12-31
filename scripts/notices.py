@@ -1,6 +1,5 @@
 """Generate the browser notices from the lockfile and Vite module paths."""
 
-import hashlib
 import json
 import re
 import sys
@@ -13,6 +12,10 @@ from scripts.check_dependencies import npm_packages
 frontend = Path("frontend")
 # These build tools can add styles, helpers or polyfills to the browser bundle.
 generators = {"tailwindcss", "vite", "esbuild", "rollup"}
+upstream = {
+    "extend": ("jQuery.extend", "jquery.txt"),
+    "html-to-image": ("dom-to-image", "dom-to-image.txt"),
+}
 
 
 def read_license(path: Path, version: str) -> str:
@@ -58,7 +61,7 @@ def source_notice(source: str) -> str:
     return re.sub(r"^(?:\s*\*|//) ?", "", text, flags=re.MULTILINE).strip()
 
 
-def notices(modules: list[str]) -> tuple[str, list[str]]:
+def notices(modules: list[str]) -> str:
     packages = npm_packages((frontend / "package-lock.json").read_bytes())
     root = frontend.resolve()
     headers: dict[str, set[str]] = defaultdict(set)
@@ -70,7 +73,9 @@ def notices(modules: list[str]) -> tuple[str, list[str]]:
         )
         if not key:
             raise ValueError(f"Untracked browser module {location}.")
-        if packages[key].get("dev"):
+        # Tailwind supplies the CSS reset and utilities used by the viewer.
+        tailwind_css = packages[key]["name"] == "tailwindcss" and path.suffix == ".css"
+        if packages[key].get("dev") and not tailwind_css:
             raise ValueError(
                 f"Review the licence for {key}. The viewer includes this development dependency."
             )
@@ -79,7 +84,6 @@ def notices(modules: list[str]) -> tuple[str, list[str]]:
         raise ValueError(
             "Vite reported no bundled npm modules. Check the frontend build."
         )
-    bundled = {f"{packages[key]['name']} {packages[key]['version']}" for key in headers}
     groups: dict[str, list[str]] = defaultdict(list)
     for key, package in packages.items():
         name = package["name"]
@@ -90,6 +94,13 @@ def notices(modules: list[str]) -> tuple[str, list[str]]:
         for header in sorted(headers.get(key, set())):
             if header not in text:
                 text += "\n\n" + header
+        # The ports still contain upstream code, but omit the original credits.
+        if name in upstream:
+            original, filename = upstream[name]
+            terms = (Path(__file__).parent / "licenses" / filename).read_text(
+                encoding="utf-8"
+            )
+            text += f"\n\n{original}\n\n{terms.strip()}"
         groups[text].append(f"{name} {version}")
 
     font_license = frontend / "src/excalifont/LICENSE"
@@ -121,17 +132,9 @@ def notices(modules: list[str]) -> tuple[str, list[str]]:
                 + "\n".join(f"- {name}" for name in names[1:])
             )
         sections.append(f"```text\n{text}\n```")
-    return "\n\n".join(sections) + "\n", sorted(bundled)
+    return "\n\n".join(sections) + "\n"
 
 
 if __name__ == "__main__":
-    text, bundled = notices(json.load(sys.stdin))
+    text = notices(json.load(sys.stdin))
     Path("THIRD_PARTY.md").write_text(text, encoding="utf-8", newline="\n")
-    # Bind Vite's module list to the exact JavaScript file shipped in the wheel.
-    script = Path("src/planja/static") / sys.argv[1]
-    manifest = {
-        "sha256": hashlib.sha256(script.read_bytes()).hexdigest(),
-        "packages": bundled,
-    }
-    Path(".cache").mkdir(exist_ok=True)
-    Path(".cache/browser.json").write_text(json.dumps(manifest), encoding="utf-8")

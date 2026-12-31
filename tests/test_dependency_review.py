@@ -11,6 +11,7 @@ from scripts import review_dependencies
 def test_review_only_checks_added_versions(
     monkeypatch: pytest.MonkeyPatch, finding: str
 ):
+    monkeypatch.setenv("LICENCES", "")
     queries = []
 
     def command(args: list[str], **kwargs):

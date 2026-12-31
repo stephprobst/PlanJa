@@ -25,7 +25,7 @@ def review(base: str) -> bool:
         ".[] | select(.withdrawn_at == null) | [.severity, .html_url, .summary] | @tsv"
     )
     passed = True
-    licences = json.loads(os.getenv("LICENCES", "{}"))
+    licences = json.loads(os.getenv("LICENCES") or "{}")
     for ecosystem, path in [("pip", "uv.lock"), ("npm", "frontend/package-lock.json")]:
         previous = versions(base, path)
         current = versions("HEAD", path)

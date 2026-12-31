@@ -1,3 +1,4 @@
+from base64 import b64encode
 from pathlib import Path
 
 import pytest
@@ -15,7 +16,15 @@ def test_keep_vendored_terms_from_both_comment_styles() -> None:
 
 def test_viewer_keeps_additional_notices() -> None:
     text = Path("THIRD_PARTY.md").read_text(encoding="utf-8")
-    assert text in Path("src/planja/static/standalone.html").read_text(encoding="utf-8")
+    viewer = Path("src/planja/static/standalone.html").read_text(encoding="utf-8")
+    assert text in viewer
+    assert Path("LICENSE").read_text(encoding="utf-8") in viewer
+    for name in ("jquery", "dom-to-image"):
+        terms = Path(f"scripts/licenses/{name}.txt").read_text(encoding="utf-8").strip()
+        assert terms and terms in text
+    assert "John Resig" in text
+    assert "Anatolii Saienko" in text
+    assert "Paul Bakaus" in text
     graphlib = text.split("## @dagrejs/graphlib ")[1].split("\n## ")[0]
     assert "Permission is hereby granted" in graphlib
     assert "Copyright (c) 2014, Chris Pettitt" in graphlib
@@ -30,6 +39,10 @@ def test_viewer_keeps_additional_notices() -> None:
     assert "SIL OPEN FONT LICENSE Version 1.1" in font
     assert font.endswith("OTHER DEALINGS IN THE FONT SOFTWARE.")
     assert font in text
+    fonts = list(Path("frontend/src/excalifont").glob("*.woff2"))
+    assert fonts
+    for path in fonts:
+        assert b64encode(path.read_bytes()).decode() in viewer
 
 
 def test_review_missing_commonjs_credit(tmp_path: Path) -> None:
@@ -52,7 +65,8 @@ def test_review_development_code_in_viewer(
     Path("frontend/package-lock.json").write_text(
         '{"packages":{"node_modules/example":{"dev":true,"version":"1"}}}'
     )
-    with pytest.raises(ValueError, match="example.*development dependency"):
-        notices([str(tmp_path / "frontend/node_modules/example/index.js")])
+    for name in ("index.js", "style.css"):
+        with pytest.raises(ValueError, match="example.*development dependency"):
+            notices([str(tmp_path / "frontend/node_modules/example" / name)])
     with pytest.raises(ValueError, match="no bundled"):
         notices([])

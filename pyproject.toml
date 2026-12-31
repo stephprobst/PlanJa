@@ -25,7 +25,8 @@ classifiers = [
   "Programming Language :: Python :: 3",
   "Topic :: Office/Business :: Scheduling",
 ]
-license = "MIT"
+# PlanJa uses MIT. Both archives also contain browser code and Excalifont.
+license = "MIT AND ISC AND BSD-3-Clause AND OFL-1.1"
 license-files = ["LICENSE", "THIRD_PARTY.md"]
 requires-python = ">=3.12"
 dependencies = [
@@ -63,7 +64,6 @@ dev = [
   "coverage==7.18.0",
   "hatchling==1.33.0",
   "httpx==0.29.0",
-  "packaging==26.4",
   "pytest==9.2.0",
   "ruff==0.17.8",
   "ty==1.5.0",
@@ -130,6 +130,7 @@ include = [
   "/frontend/src/excalifont/*.woff2",
   "/frontend/src/excalifont/LICENSE",
   "/scripts/*.py",
+  "/scripts/licenses/*.txt",
   "/tests/test_*.py",
 ]
 

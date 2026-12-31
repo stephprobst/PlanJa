@@ -28,4 +28,4 @@ md_in_html = {}
 toc = {}
 pymdownx.highlight = {}
 pymdownx.superfences = {}
-pymdownx.snippets = { base_path = [".cache/docs"], check_paths = true }
+pymdownx.snippets = { base_path = [".cache/docs", "scripts/licenses"], check_paths = true }

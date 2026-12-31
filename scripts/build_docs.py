@@ -1,6 +1,9 @@
 """Build the public documentation and roadmap from the repository root."""
 
+import re
 import subprocess
+from collections import Counter
+from html import unescape
 from importlib.metadata import distribution, version
 from pathlib import Path
 from urllib.error import HTTPError
@@ -57,26 +60,23 @@ def theme_notices() -> str:
     )
 
 
-def check_site_notices(page: str, theme_version: str) -> None:
+def check_site_notices(page: str, theme_version: str, expected: list[str]) -> None:
     if f"(Zensical UI {theme_version})" not in page:
         raise ValueError(
             f"Review the JavaScript notices in docs/third-party.md for Zensical UI {theme_version}."
         )
-    # Zensical lists libraries and licence names but omits some terms and credits.
-    # These lines appear in the notices we add in docs/third-party.md. Checking
-    # the rendered page catches a missing section even if the library name
-    # still appears in the theme's list. Review the full texts on each upgrade.
-    for credit in (
-        "Copyright (c) Zeno Rocha",  # Clipboard and its helpers
-        "Copyright (c) 2017 Scott Corgan",  # tiny-emitter
-        'Copyright (c) 2015 Tiancheng "Timothy" Gu',  # escape-html
-        "W3C Software Notice and Document License (2015-05-13)",  # focus-visible
-        "TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION",  # RxJS (Apache 2.0)
-    ):
-        if credit not in page:
+    # Compare each complete notice after removing syntax highlighting.
+    rendered = Counter(
+        unescape(re.sub(r"<[^>]+>", "", block)).strip()
+        for block in re.findall(r"<pre[^>]*>(.*?)</pre>", page, re.DOTALL)
+    )
+    for text in expected:
+        notice = text.strip()
+        if not notice or not rendered[notice]:
             raise ValueError(
-                f"Missing JavaScript notice on the site. Look for {credit!r}."
+                f"Missing or incomplete licence on the site. Check {notice[:70]!r}."
             )
+        rendered[notice] -= 1
 
 
 def main() -> None:
@@ -90,11 +90,18 @@ def main() -> None:
     (snippets / "planja-notices.md").write_text(
         planja_notices(planja), encoding="utf-8"
     )
-    (snippets / "theme-notices.md").write_text(theme_notices(), encoding="utf-8")
+    theme = theme_notices()
+    (snippets / "theme-notices.md").write_text(theme, encoding="utf-8")
+    expected = re.findall(r"```text\n(.*?)\n```", planja + theme, re.DOTALL)
+    expected.extend(
+        path.read_text(encoding="utf-8")
+        for path in Path("scripts/licenses/theme").glob("*.txt")
+    )
     subprocess.run(["zensical", "build", "--strict"], check=True)
     check_site_notices(
         Path("site/third-party/index.html").read_text(encoding="utf-8"),
         version("zensical-ui"),
+        expected,
     )
     output = Path("site/plan/index.html")
     output.parent.mkdir(parents=True, exist_ok=True)

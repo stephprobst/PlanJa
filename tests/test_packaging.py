@@ -40,6 +40,10 @@ def test_package_contents(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
         {"src/" + name for name in app}
         | examples
         | {"frontend/src/map.tsx", "frontend/build.mjs"}
+        | {
+            path.relative_to(ROOT).as_posix()
+            for path in (ROOT / "scripts/licenses").glob("*.txt")
+        }
     )
     private = {
         ".env",
@@ -63,17 +67,28 @@ def test_package_contents(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
         files = {name.split("/", 1)[1] for name in archive.getnames()}
         assert source | {"LICENSE", "THIRD_PARTY.md"} <= files
         assert files.isdisjoint(private)
+        for name in ("LICENSE", "THIRD_PARTY.md"):
+            member = next(m for m in archive if m.name.endswith("/" + name))
+            source_file = archive.extractfile(member)
+            assert source_file and source_file.read() == Path(name).read_bytes()
 
     with ZipFile(out / build_wheel(str(out))) as wheel:
         files = set(wheel.namelist())
         assert {name for name in files if name.startswith("planja/")} == app | {
             "planja/" + name for name in examples
         }
-        assert {
-            name.split("/licenses/")[1] for name in files if "/licenses/" in name
-        } == {
-            "LICENSE",
-            "THIRD_PARTY.md",
+        metadata = next(name for name in files if name.endswith(".dist-info/METADATA"))
+        assert (
+            b"License-Expression: MIT AND ISC AND BSD-3-Clause AND OFL-1.1"
+            in wheel.read(metadata)
+        )
+        licenses = {
+            name.split("/licenses/")[1]: wheel.read(name)
+            for name in files
+            if "/licenses/" in name
+        }
+        assert licenses == {
+            name: Path(name).read_bytes() for name in ("LICENSE", "THIRD_PARTY.md")
         }
 
     Path("src/planja/static/index.html").unlink()

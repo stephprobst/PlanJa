@@ -60,9 +60,9 @@ Review every card, annotation and any `roadmap/status.md` before you commit.
 The export includes them all.
 
 In **Settings → Pages**, select **GitHub Actions** as the source once.
-The Documentation workflow checks pull requests and publishes from `main`
-after each push and successful PyPI release. Run it manually on `main`
-to refresh the release status.
+CI checks the site on pull requests to `main`. The Documentation workflow
+publishes the site after CI passes on `main` and after a successful PyPI
+release. Run it manually on `main` to refresh the release status.
 
 ## Build a package
 
@@ -93,25 +93,36 @@ The wheel pins these versions and includes the viewer. Users get fixes
 when they install a PlanJa release that includes them.
 
 1. Run `python scripts/check_dependencies.py` to check package files,
-   release dates and licences against PyPI and npm. CI lists added versions
-   with their licences and reports removed versions.
+   release dates and licences against PyPI and npm. CI runs this check when
+   dependency files or the policy change and before each release. On pull
+   requests, it lists added versions with their licences and reports removals.
 2. Run `npm ci --ignore-scripts --prefix frontend` and
    `npm run build --prefix frontend`. The build updates
    [THIRD_PARTY.md](https://github.com/stephprobst/PlanJa/blob/main/THIRD_PARTY.md)
    and embeds it in the viewer. Keep the notices with copies of PlanJa.
-3. Review changes to licences and notices, including indirect dependencies
-   and any code, fonts or other assets you start distributing. Investigate
-   missing or conflicting credits. Ask a maintainer about unfamiliar terms.
-   Commit the notices and record significant findings in the pull request.
+3. Review the code, CSS, fonts and other assets the viewer now ships.
+   Include indirect dependencies and check for credits from earlier projects
+   when a package copies or adapts code. Keep any missing upstream notices
+   in `scripts/licenses/` and link them to the package in `scripts/notices.py`.
+4. Update `license` in `pyproject.toml` if the terms for the files in the
+   wheel or source archive change. PlanJa’s own code uses MIT. Some bundled
+   files have other terms. Python dependencies install separately.
+5. Commit the generated notices with the update. Explain any unusual terms
+   or missing credits in the pull request.
+
+If the viewer imports JavaScript or CSS from a development dependency, the
+build stops for review. Move the package to `dependencies` or remove the
+import. The build already accounts for Tailwind’s styles.
 
 For missing or unclear declarations, check that release’s licence before
 adding it to `REVIEWED` in `scripts/check_dependencies.py`. Use the package
 ID from CI and the original declaration. Use `""` for a missing declaration.
 
 When `zensical-ui` changes, review the theme’s JavaScript and bundled notices.
-Update the [additional notices](third-party.md) and version in
-`docs/third-party.md`. Remove terms the theme now supplies and
-[build the site](#build-the-documentation) to check the result.
+Update the terms in `scripts/licenses/theme/` and the [additional notices](third-party.md)
+in `docs/third-party.md`, including the reviewed version. Remove any terms the
+theme now supplies. [Build the site](#build-the-documentation) to check that
+each notice appears in full.
 
 ### Urgent security fixes
 
@@ -131,22 +142,6 @@ and lockfile change together. The exception only skips the seven-day wait.
 3. After seven days, remove the entry from `SECURITY_EXCEPTIONS`. For Python,
    also remove the override and run `uv lock` again. Otherwise future versions
    of that package will skip uv’s wait.
-
-## Check the release inventory
-
-After [building the package](#build-a-package), use the CycloneDX CLI
-version in CI on Linux and run `uv run --locked python -m scripts.sbom`.
-This repeats the registry checks locally. CI reuses the results.
-
-Each GitHub release includes a CycloneDX software bill of materials
-(SBOM) from `dist/sbom/`. It covers the wheel’s Python dependencies across
-platforms, npm’s production export and the embedded Excalifont files.
-The npm export can include unused packages and omit type definitions.
-The release check verifies that each npm package contributing JavaScript
-to the viewer appears in both the notices and the SBOM.
-If a development dependency enters the viewer, review its terms and move
-it to production dependencies or remove the import. PyPI receives the
-wheel and source archive.
 
 ## Submit a change
 
