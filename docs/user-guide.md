@@ -1,31 +1,20 @@
 # PlanJa user guide
 
-## Open the demo
-
-The demo follows a software release from design to deployment. After
-[installing PlanJa from PyPI](getting-started.md), run
-
-```sh
-planja init demo
-planja run demo
-```
-
-If you already created the demo, just run `planja run demo`. Keep the map
-open in your browser and [`demo/project.yaml`](https://github.com/stephprobst/PlanJa/blob/main/examples/project.yaml)
-open in your editor.
-
-Click **Deploy to production**. Under **Depends on**, follow the link to
-**Security review** to see what still needs approval. Press **Esc** to close the drawer.
-
-If you use VS Code, install the **YAML** extension by Red Hat. Keep the
-first line of each YAML file so the editor can suggest fields and card IDs.
+[Open the demo](getting-started.md#try-the-example) and keep
+[`demo/project.yaml`](https://github.com/stephprobst/PlanJa/blob/main/examples/project.yaml)
+open in your editor. The examples below use this plan.
 
 ## Work with a coding agent
+
+Ask your agent to update the plan alongside the code. Review both changes
+in the same pull request and check the map before you merge.
 
 Run `planja init --agents` for a new plan or `planja agents install` in
 an existing project folder. Commit `AGENTS.md` and
 `.agents/skills/planja/SKILL.md` with the plan to share the instructions.
 After upgrading PlanJa, refresh them with `planja agents update`.
+
+![An agent marks the search API as done. The map shows which tasks depend on it.](agent-planning.png)
 
 ## Add a deliverable
 
@@ -61,47 +50,11 @@ When Dana finishes, change `[ ]` to `[x]` in the file. The card still says
 If a save introduces an error, PlanJa keeps the last valid map on screen.
 Check the message above the map, fix the file and save again.
 
-## Adapt the cards
+## Filter the map
 
-To filter work by launch phase, define a custom field. In
-[`demo/config.yaml`](https://github.com/stephprobst/PlanJa/blob/main/examples/config.yaml), add this entry under
-`fields`, aligned with `owner`.
-
-```yaml
-  phase:
-    type: string
-    label: Launch phase
-    options: [Pilot, Rollout]
-    show_in: drawer
-```
-
-Save `config.yaml`. In `project.yaml`, add `phase: Pilot` below
-`owner: Dana` at the same indentation. Save and click the briefing to see
-**Launch phase** in the drawer. You can now filter by **Pilot**. Set
-`show_in` to `both` to show the phase on the card too.
-
-In VS Code, press **Ctrl+Space** after `phase: ` to see the available
-options. If you edited the settings while PlanJa was stopped, run
-`planja schema demo` to refresh the suggestions.
-
-### Set a card background by status
-
-In `config.yaml`, add `background_color` to any entry under `statuses`.
-Use a quoted six-digit hex colour. The demo gives every card marked
-**Done** a light green background.
-
-```yaml
-  done:
-    label: Done
-    color: "#15803D"
-    background_color: "#DCFCE7"
-    completed: true
-```
-
-![The Done card is light green. The In progress card uses the theme’s white background.](status-background.png)
-
-`color` controls the status label. Omit `background_color` to use the
-theme’s card background.
+Open **Filters** and choose an owner or status. Select **Dim others** to
+keep related work in view or **Hide others** to show only the matches.
+To add fields or change card colours, see [Configuration](configuration.md).
 
 ## Add text and boxes to the map
 
@@ -127,8 +80,8 @@ sharing a filtered map.
 
 ## Keep meeting notes
 
-Create `demo/status.md` and open **Status** in the browser. Try a short
-update that records what the team decided and who will follow up.
+Create `demo/status.md` and open **Status** in the browser. The notes
+update when you save. Record what the team decided and who will follow up.
 
 ```markdown
 ## Friday release
@@ -143,7 +96,8 @@ update that records what the team decided and who will follow up.
 
 ## Share an offline map
 
-To save an interactive, read-only copy of the demo, run
+Choose **Export → PNG** for an image of the map. To save an interactive,
+read-only copy of the demo, run
 
 ```sh
 planja export demo --output plan.html
@@ -173,6 +127,8 @@ If you use Git, commit `project.yaml`, `config.yaml`, `layout.yaml` and
 Once you have a commit, reload the map. Open **Live · Working files**
 and pick a meeting to see the plan and notes as they were. Select
 **Back to live** to return to your edits.
+
+![The map and meeting notes for 12 May appear side by side in the read-only history view.](weekly-status.png)
 
 ## Start your own project
 
