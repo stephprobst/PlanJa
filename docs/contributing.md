@@ -100,17 +100,6 @@ Keep [THIRD_PARTY.md](https://github.com/stephprobst/PlanJa/blob/main/THIRD_PART
 with copies of PlanJa. The [website notices](third-party.md) also include
 the licences from the installed Zensical theme.
 
-CI compares each locked package’s declared licence with `scripts/licences.json`.
-If a package or licence changes, review its terms and update the list and any
-affected notices in the same pull request. Remove entries for packages you
-no longer use. If the theme changes its JavaScript libraries, check the list
-in `scripts/build_docs.py` and update the texts in `scripts/theme_licences/`.
-
-Each GitHub release includes a CycloneDX software bill of materials (SBOM).
-It lists the Python runtime dependencies, packages covered by the browser
-notices and the bundled font. Run `uv run --locked python -m scripts.sbom`
-to generate it in `dist/sbom/`.
-
 ## Submit a change
 
 If your change affects the roadmap, update `roadmap/project.yaml` in the

@@ -148,5 +148,5 @@ if __name__ == "__main__":
     reviewed = json.loads((ROOT / "scripts/licences.json").read_bytes())
     changes = review_licences(packages, reviewed)
     if changes:
-        sys.exit("\n".join([*changes, "See docs/contributing.md to review licences."]))
+        sys.exit("\n".join([*changes, "After review, update scripts/licences.json."]))
     print("All locked packages passed the release age and licence checks.")

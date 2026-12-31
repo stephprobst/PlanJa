@@ -77,9 +77,50 @@ jobs:
           git diff --exit-code -- .github/coverage.svg
       - name: Build the package
         run: uv build --no-build-isolation
-      - name: Generate the software bill of materials
+      - name: Install the CycloneDX CLI
         if: runner.os == 'Linux'
-        run: uv run --locked python -m scripts.sbom
+        env:
+          VERSION: '0.33.1'
+          SHA256: bfc8b2538da86fe239bc53658bbb63c1c8c510a293c1e6891aa5bea5d3c58746
+        run: |
+          cd "$(mktemp -d)"
+          curl -fsSL --retry 3 -o cyclonedx \
+            "https://github.com/CycloneDX/cyclonedx-cli/releases/download/v$VERSION/cyclonedx-linux-x64"
+          echo "$SHA256  cyclonedx" | sha256sum --check
+          chmod +x cyclonedx
+          echo "$PWD" >> "$GITHUB_PATH"
+      - name: Generate and validate the release SBOM
+        if: runner.os == 'Linux'
+        run: |
+          version=$(uv version --short)
+          work=$(mktemp -d)
+          mkdir -p "$work/frontend" dist/sbom
+          output="dist/sbom/planja-$version.cdx.json"
+
+          uv export --locked --no-dev --format cyclonedx1.5 > "$work/python.json"
+
+          # npm needs a version. Keep pyproject.toml as the only version source.
+          cp frontend/package{,-lock}.json "$work/frontend/"
+          npm pkg set --prefix "$work/frontend" version="$version"
+          npm sbom --prefix "$work/frontend" --package-lock-only --omit=dev \
+            --sbom-format cyclonedx > "$work/npm.json"
+          cyclonedx add files --input-file "$work/npm.json" --output-file "$work/browser.json" \
+            --base-path frontend --include 'src/excalifont/*.woff2'
+
+          cyclonedx merge --hierarchical --name planja --version "$version" \
+            --input-files "$work/python.json" "$work/browser.json" \
+            --output-version v1_5 --output-file "$work/merged.json"
+
+          # Fill licence gaps in the native exports before schema validation.
+          licence=$(uv run --locked --no-sync python -c 'from importlib.metadata import metadata; print(metadata("planja")["License-Expression"])')
+          jq --arg licence "$licence" --slurpfile reviewed scripts/licences.json '
+            (.metadata.component, .components[]).licenses //= [{license: {id: $licence}}] |
+            (.components[].components[] | select(.type == "file")).licenses //= [{license: {id: "OFL-1.1"}}] |
+            (.components[].components[] | select(.purl? | strings | startswith("pkg:pypi/"))) |=
+              (.licenses //= [{license: {name: ($reviewed[0].pypi[.name] // error("Review " + .name))}}])
+          ' "$work/merged.json" > "$output"
+          cyclonedx validate --input-file "$output" --input-version v1_5 --fail-on-errors
+          jq -e '(.components | length == 2) and all(.components[]; .components | length > 0)' "$output"
       - name: Save the release inventory
         if: inputs.release && runner.os == 'Linux'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
