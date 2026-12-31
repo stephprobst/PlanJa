@@ -10,6 +10,7 @@ nav = [
   { "Configuration" = "configuration.md" },
   { "Roadmap" = "roadmap.md" },
   { "Contributing" = "contributing.md" },
+  { "Third-party notices" = "third-party.md" },
 ]
 
 [project.theme]

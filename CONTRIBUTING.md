@@ -96,6 +96,8 @@ Wheel installers use the versions in `pyproject.toml`. Review the licenses
 and run `uv run python scripts/notices.py` to update the bundled notices.
 
 Keep the [third-party notices](THIRD_PARTY.md) with copies of PlanJa.
+The documentation build combines these notices with the licences from
+the installed Zensical theme. Only the website includes both sets.
 
 ## Submit a change
 
