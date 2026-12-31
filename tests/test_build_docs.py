@@ -66,6 +66,22 @@ def test_published_version(monkeypatch: pytest.MonkeyPatch) -> None:
     assert "later changes" in note
 
 
+def test_site_requires_reviewed_theme_and_javascript_credits() -> None:
+    page = """
+    <h3>Additional JavaScript notices (Zensical UI 1.0)</h3>
+    <pre>Copyright (c) Zeno Rocha
+    Copyright (c) 2017 Scott Corgan
+    Copyright (c) 2015 Tiancheng "Timothy" Gu
+    W3C Software Notice and Document License (2015-05-13)
+    TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION</pre>
+    """
+    build_docs.check_site_notices(page, "1.0")
+    with pytest.raises(ValueError, match="Review.*1.1"):
+        build_docs.check_site_notices(page, "1.1")
+    with pytest.raises(ValueError, match="Scott Corgan"):
+        build_docs.check_site_notices(page.replace("Scott Corgan", ""), "1.0")
+
+
 @pytest.mark.parametrize(
     ("error", "expected"),
     [

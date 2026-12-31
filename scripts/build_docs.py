@@ -57,6 +57,24 @@ def theme_notices() -> str:
     )
 
 
+def check_site_notices(page: str, theme_version: str) -> None:
+    if f"(Zensical UI {theme_version})" not in page:
+        raise ValueError(
+            f"Review the JavaScript notices in docs/third-party.md for Zensical UI {theme_version}."
+        )
+    for credit in (
+        "Copyright (c) Zeno Rocha",
+        "Copyright (c) 2017 Scott Corgan",
+        'Copyright (c) 2015 Tiancheng "Timothy" Gu',
+        "W3C Software Notice and Document License (2015-05-13)",
+        "TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION",
+    ):
+        if credit not in page:
+            raise ValueError(
+                f"Missing JavaScript notice on the site. Look for {credit!r}."
+            )
+
+
 def main() -> None:
     subprocess.run(["planja", "validate", "roadmap"], check=True)
     snippets = Path(".cache/docs")
@@ -70,6 +88,10 @@ def main() -> None:
     )
     (snippets / "theme-notices.md").write_text(theme_notices(), encoding="utf-8")
     subprocess.run(["zensical", "build", "--strict"], check=True)
+    check_site_notices(
+        Path("site/third-party/index.html").read_text(encoding="utf-8"),
+        version("zensical-ui"),
+    )
     output = Path("site/plan/index.html")
     output.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(["planja", "export", "roadmap", "-o", output], check=True)
