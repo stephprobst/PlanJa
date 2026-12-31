@@ -8,7 +8,7 @@ export default defineConfig({
     tailwindcss(),
     license({
       thirdParty: {
-        output: '../docs/licenses/frontend.txt',
+        output: '../.cache/frontend-js.txt',
         multipleVersions: true,
         allow: {
           test: '(MIT OR ISC OR BSD-3-Clause)',
@@ -22,6 +22,7 @@ export default defineConfig({
     outDir: '../src/planja/static',
     emptyOutDir: true,
     // Standalone exports embed the app as one script and one stylesheet.
+    modulePreload: { polyfill: false },
     rollupOptions: { output: { inlineDynamicImports: true } },
     chunkSizeWarningLimit: 750,
   },
