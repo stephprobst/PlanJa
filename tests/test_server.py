@@ -456,13 +456,19 @@ def test_history_is_read_only(client: httpx.Client, tmp_path: Path) -> None:
             if p.is_file()
         }
 
-    # Wait for the live watcher to finish updating the current editor schema.
+    # The watcher can load the plan, layout and notes in separate batches.
     deadline = time.monotonic() + 5
-    while client.get("/api/snapshot").json()["cards"]:
-        assert time.monotonic() < deadline
+    while True:
+        live = client.get("/api/snapshot").json()
+        if (
+            not live["cards"]
+            and live["annotations"]
+            and live["statusMarkdown"] == "Unsaved"
+        ):
+            break
+        assert time.monotonic() < deadline, live
         time.sleep(0.01)
 
-    live = client.get("/api/snapshot").json()
     before = live_files()
     history = client.get("/api/history").json()
     assert [entry["hash"] for entry in history] == [layout, notes, initial]
