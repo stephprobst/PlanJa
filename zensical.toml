@@ -1,0 +1,28 @@
+[project]
+site_name = "PlanJa"
+site_url = "https://stephprobst.github.io/PlanJa/"
+site_description = "Plan projects in YAML and explore dependencies in your browser."
+repo_url = "https://github.com/stephprobst/PlanJa"
+nav = [
+  { "Home" = "index.md" },
+  { "Getting started" = "getting-started.md" },
+  { "User guide" = "user-guide.md" },
+  { "Configuration" = "configuration.md" },
+  { "Roadmap" = "roadmap.md" },
+  { "Contributing" = "contributing.md" },
+  { "Third-party notices" = "third-party.md" },
+]
+
+[project.theme]
+font = false
+logo = "planja.svg"
+favicon = "planja.svg"
+icon.repo = "fontawesome/brands/github"
+features = ["content.code.copy", "navigation.footer", "search.highlight"]
+
+[project.markdown_extensions]
+attr_list = {}
+toc = {}
+pymdownx.highlight = {}
+pymdownx.superfences = {}
+pymdownx.snippets = { base_path = [".cache/docs"], check_paths = true }

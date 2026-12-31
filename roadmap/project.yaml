@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=./.planja/project.schema.json
+Export:
+  title: Export an interactive map
+  description: Save the map as one HTML file that works offline.
+  status: done
+Pages:
+  title: Publish the roadmap
+  description: Show the exported map in the PlanJa documentation.
+  status: active
+  depends_on: [Export]

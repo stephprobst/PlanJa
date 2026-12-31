@@ -64,6 +64,9 @@ dev = [
   "ruff==0.17.8",
   "ty==1.5.0",
 ]
+docs = [
+  "zensical==0.1.7",
+]
 
 [tool.uv]
 exclude-newer = "7 days"
@@ -132,6 +135,6 @@ include = [
 
 [project.urls]
 Homepage = "https://github.com/stephprobst/PlanJa"
-Documentation = "https://github.com/stephprobst/PlanJa/blob/main/docs/user-guide.md"
+Documentation = "https://stephprobst.github.io/PlanJa/"
 Source = "https://github.com/stephprobst/PlanJa"
 Issues = "https://github.com/stephprobst/PlanJa/issues"
