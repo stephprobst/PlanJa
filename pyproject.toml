@@ -96,6 +96,7 @@ include = [
 
 [tool.hatch.build.targets.wheel.force-include]
 "src/planja/static/index.html" = "planja/static/index.html"
+"src/planja/static/standalone.html" = "planja/static/standalone.html"
 "examples/config.yaml" = "planja/examples/config.yaml"
 "examples/project.yaml" = "planja/examples/project.yaml"
 
@@ -110,6 +111,7 @@ include = [
   "/src/planja/resources/agents/AGENTS.md",
   "/src/planja/resources/agents/SKILL.md",
   "/frontend/index.html",
+  "/frontend/build.mjs",
   "/frontend/.npmrc",
   "/frontend/package.json",
   "/frontend/package-lock.json",
@@ -126,6 +128,7 @@ include = [
 
 [tool.hatch.build.targets.sdist.force-include]
 "src/planja/static/index.html" = "src/planja/static/index.html"
+"src/planja/static/standalone.html" = "src/planja/static/standalone.html"
 
 [project.urls]
 Homepage = "https://github.com/stephprobst/PlanJa"

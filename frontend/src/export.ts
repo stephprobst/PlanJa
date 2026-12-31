@@ -1,8 +1,6 @@
 import { getNodesBounds, type Node } from '@xyflow/react'
 import { toCanvas } from 'html-to-image'
 import type { Layout, Plan, Settings } from './plan'
-import license from '../../LICENSE?raw'
-import notices from '../../THIRD_PARTY.md?raw'
 
 // Chromium can lose SVG paths and marker references inside a foreignObject.
 // Paint the same curves behind the card layer using map coordinates.
@@ -124,12 +122,6 @@ function snapshot(
   }
 }
 
-async function asset(url: string) {
-  const response = await fetch(url)
-  if (!response.ok) throw new Error('Missing application asset')
-  return response.text()
-}
-
 export async function exportHtml(
   plan: Plan,
   positions: Layout,
@@ -138,28 +130,11 @@ export async function exportHtml(
   includeStatus: boolean,
 ) {
   const data = snapshot(plan, positions, visible, settings, includeStatus)
-  const [script, css] = await Promise.all([
-    asset(document.querySelector<HTMLScriptElement>('script[type="module"][src]')!.src),
-    asset(document.querySelector<HTMLLinkElement>('link[rel="stylesheet"]')!.href),
-  ])
+  const response = await fetch('/standalone.html')
+  if (!response.ok) throw new Error('Missing offline viewer')
+  const template = await response.text()
   // Even inside a JSON script block, an HTML parser recognizes a closing tag.
   const json = JSON.stringify(data).replaceAll('<', '\\u003c')
-  const html = `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; base-uri 'none'">
-<title>PlanJa</title>
-<style>${css}</style>
-</head>
-<body>
-<div id="root"></div>
-<noscript>Enable JavaScript to explore this map.</noscript>
-<script type="application/json" id="planja-data">${json}</script>
-<script type="module">${script.replace(/<\/script/gi, '<\\/script')}</script>
-<script type="text/plain" id="licenses">${license}\n${notices}</script>
-</body>
-</html>`
+  const html = template.replace('<!--PLANJA_DATA-->', () => json)
   download(new Blob([html], { type: 'text/html;charset=utf-8' }), plan.name + '.html')
 }

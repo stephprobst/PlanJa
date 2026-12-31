@@ -2,7 +2,7 @@
   "name": "planja",
   "private": true,
   "type": "module",
-  "scripts": {"build": "tsc --noEmit && vite build"},
+  "scripts": {"build": "tsc --noEmit && node build.mjs"},
   "dependencies": {
     "@dagrejs/dagre": "1.1.8",
     "@xyflow/react": "12.12.1",

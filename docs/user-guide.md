@@ -141,6 +141,30 @@ update that records what the team decided and who will follow up.
 **Decision** — Delay the release by one week if approval comes in late.
 ```
 
+## Share an offline map
+
+To save an interactive, read-only copy of the demo, run
+
+```sh
+planja export demo --output plan.html
+```
+
+Send `plan.html` to anyone who needs the map. They can open it in a browser
+without installing PlanJa or connecting to the internet.
+
+The command includes **all cards, annotations and the full contents of
+`status.md`** when present. Review them before sharing. Fields marked
+`show_in: hidden` stay out of the file. To share a filtered map or leave
+out the notes, use **Export → Standalone HTML** in the browser.
+
+Omit `demo` to export the current folder. Use `--output` or `-o` to choose
+a file ending in `.html` or `.htm`. The command replaces that file if it
+exists. If you specify a symbolic link, PlanJa checks the target's extension
+and updates the target. The link stays in place.
+
+Opening the copy fills in any missing card positions without changing
+the project.
+
 ## Review earlier meetings
 
 If you use Git, commit `project.yaml`, `config.yaml`, `layout.yaml` and
