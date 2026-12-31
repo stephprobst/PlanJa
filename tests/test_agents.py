@@ -37,6 +37,9 @@ def test_init_empty_with_agents(tmp_path: Path) -> None:
         "PlanJa tasks to review",
         "status.md",
         "_annotations",
+        "planja export",
+        "sensitive information",
+        "https://stephprobst.github.io/PlanJa/user-guide/",
     ):
         assert term in body
     assert runner.invoke(app, ["validate", str(folder)]).exit_code == 0
