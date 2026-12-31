@@ -86,13 +86,15 @@ See the [CI workflow](https://github.com/stephprobst/PlanJa/blob/main/.github/wo
 
 ## Update dependencies
 
-Wait seven days before using a new Python or npm release. For urgent
-security fixes, ask a maintainer to review a temporary exception in
-[scripts/check_release_age.py](https://github.com/stephprobst/PlanJa/blob/main/scripts/check_release_age.py) with the
-lockfile change. Remove the entry when the wait ends.
+Wait seven days before using a new Python or npm package release. The only
+exception is an [urgent security fix](#urgent-security-fixes) for a
+vulnerability that affects PlanJa.
 
 Keep all Python runtime versions in `pyproject.toml` in sync with
-`uv.lock`, including indirect dependencies. Wheel installers use these pins.
+`uv.lock`, including indirect dependencies. The wheel pins these versions
+and includes the browser code. Users receive a dependency fix only when
+they install a new PlanJa release that includes it. A maintainer decides
+when to publish.
 
 1. Run `python scripts/check_release_age.py`. It checks the locked files,
    release dates and declared licences against PyPI and npm. CI lists
@@ -114,6 +116,27 @@ The documentation build copies the [website notices](third-party.md)
 from the Zensical theme installed through `uv.lock`. It uses the theme’s
 own list of JavaScript libraries, which can omit indirect dependencies
 and full licence texts.
+
+### Urgent security fixes
+
+Ask a maintainer to review the exception and the lockfile change together.
+
+1. For either registry, add the exact release to `SECURITY_EXCEPTIONS` in
+   [scripts/check_release_age.py](https://github.com/stephprobst/PlanJa/blob/main/scripts/check_release_age.py).
+   Use the format `"pypi example@1.2.3"` or `"npm example@1.2.3"`.
+2. Override the wait in the package manager too. Keep the CI settings in place.
+
+    - **Python** — Under `[tool.uv]` in `pyproject.toml`, add the affected
+      package to `exclude-newer-package`. For example, use
+      `exclude-newer-package = { starlette = false }`. Update the version
+      pin and run `uv lock` to update `uv.lock`.
+    - **npm** — Specify the exact version and add `--min-release-age=0` to
+      that one `npm install` command. Leave `frontend/.npmrc` unchanged.
+
+3. Once the release is seven days old, remove its `SECURITY_EXCEPTIONS`
+   entry. For Python, also remove the package from `exclude-newer-package`
+   and run `uv lock` again. Leaving the setting in place lets every future
+   release of that package skip uv's wait.
 
 ## Check the release inventory
 
