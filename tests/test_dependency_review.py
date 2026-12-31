@@ -21,8 +21,6 @@ def test_review_only_checks_added_versions(
             # The target branch has no npm lockfile yet.
             return b"" if args[-1].endswith(".json") and args[2] == "base" else b"file"
         if args[-1].endswith(".json"):
-            if "scripts/theme/" in args[-1]:
-                return b'{"packages":{"node_modules/helper":{"version":"1.0.0"}}}'
             return b'{"packages":{"":{}, "node_modules/@org/name":{"version":"2.0.0"}}}'
         version = "1.0" if args[-1].startswith("base:") else "2.0"
         return f"""
@@ -38,8 +36,4 @@ def test_review_only_checks_added_versions(
 
     monkeypatch.setattr(subprocess, "check_output", command)
     assert review_dependencies.review("base") is (not finding)
-    assert queries == [
-        ["affects=updated@2.0"],
-        ["affects=@org/name@2.0.0"],
-        ["affects=helper@1.0.0"],
-    ]
+    assert queries == [["affects=updated@2.0"], ["affects=@org/name@2.0.0"]]

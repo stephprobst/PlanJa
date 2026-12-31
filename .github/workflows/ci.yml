@@ -58,7 +58,6 @@ jobs:
           enable-cache: ${{ ! inputs.release }}
       - name: Build the frontend
         run: |
-          npm --version
           npm ci --ignore-scripts --prefix frontend
           npm run build --prefix frontend
       - name: Check Python

@@ -14,6 +14,6 @@ Jump to [PlanJa dependencies](#planja-dependencies) or
 
 ## Documentation dependencies
 
-These notices cover the theme, scripts and icons used on this website.
+Zensical supplies these notices for its theme, JavaScript libraries and icons.
 
 --8<-- "theme-notices.md"

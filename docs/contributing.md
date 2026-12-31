@@ -6,8 +6,8 @@ version, see [Getting started](getting-started.md).
 ## Install from source
 
 You need Git, Python 3.12 or later, [uv](https://docs.astral.sh/uv/)
-and Node.js 22.12 or later with npm. The browser and documentation
-builds use npm.
+and Node.js 22.12 or later with npm. You only need Node.js to build
+the browser interface.
 
 ```sh
 git clone https://github.com/stephprobst/PlanJa.git
@@ -107,13 +107,11 @@ Keep all Python runtime versions in `pyproject.toml` in sync with
    [THIRD_PARTY.md](https://github.com/stephprobst/PlanJa/blob/main/THIRD_PARTY.md)
    and embeds it in the standalone viewer. Commit any changes to the file.
    Keep it with copies of PlanJa.
-4. If the documentation theme changes its JavaScript dependencies, run
-   `uv run --locked --group docs python scripts/build_docs.py --refresh-theme`.
-   Review and commit `scripts/theme/package-lock.json`. Normal builds use
-   this lock to read npm licence files with install scripts disabled.
-   Check the [website notices](third-party.md) for additional bundled code
-   or images. The theme lists its direct libraries. npm resolves their
-   indirect dependencies, so their versions may differ from the theme build.
+
+The documentation build copies the [website notices](third-party.md)
+from the Zensical theme installed through `uv.lock`. It uses the theme’s
+own list of JavaScript libraries, which can omit indirect dependencies
+and full licence texts.
 
 ## Check the release inventory
 

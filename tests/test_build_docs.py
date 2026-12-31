@@ -26,6 +26,35 @@ def test_missing_theme_licence_fails_build(
         build_docs.theme_notices()
 
 
+def test_theme_notices_follow_installed_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    info = tmp_path / "theme.dist-info"
+    (info / "licenses").mkdir(parents=True)
+    (info / "METADATA").write_text("Version: 1.2.3")
+    (info / "licenses/LICENSE").write_text("Theme terms")
+    templates = tmp_path / "zensical_ui/templates"
+    scripts = templates / "assets/javascripts"
+    scripts.mkdir(parents=True)
+    (scripts / "LICENSE").write_text("Upstream JavaScript notice")
+    icons = templates / ".icons/example"
+    icons.mkdir(parents=True)
+    (icons / "license.svg").write_text("Image data")
+    (icons / "LICENSE.md").write_text("Icon terms")
+    monkeypatch.setattr(build_docs, "distribution", lambda name: PathDistribution(info))
+
+    notices = build_docs.theme_notices()
+    assert "Zensical UI 1.2.3" in notices
+    assert "Theme terms" in notices
+    assert "Upstream JavaScript notice" in notices
+    assert "Icon terms" in notices
+    assert "Image data" not in notices
+
+    (icons / "LICENSE.md").write_text("")
+    with pytest.raises(ValueError, match="example icons"):
+        build_docs.theme_notices()
+
+
 def test_published_version(monkeypatch: pytest.MonkeyPatch) -> None:
     def fetch(url: str, timeout: int):
         assert url == "https://pypi.org/pypi/planja/1.2.3/json"
@@ -55,41 +84,3 @@ def test_missing_or_unknown_version(
     note = build_docs.release_note("1.2.3")
     assert "1.2.3" in note
     assert expected in note
-
-
-def test_theme_manifest_uses_exact_releases_and_terms() -> None:
-    manifest = "Package: @scope/example@1.2.3\nLicense: MIT\n"
-    assert build_docs.theme_packages(manifest) == {"@scope/example": ("1.2.3", "MIT")}
-    for invalid in (
-        "",
-        manifest * 2,
-        manifest.splitlines()[0],
-        manifest.replace("1.2.3", "latest"),
-    ):
-        with pytest.raises(ValueError, match="manifest"):
-            build_docs.theme_packages(invalid)
-
-
-def test_read_upstream_notices_and_linked_w3c_terms(tmp_path: Path) -> None:
-    with pytest.raises(ValueError, match="licence"):
-        build_docs.theme_text(tmp_path, "MIT")
-    (tmp_path / "LICENSE.md").write_text("See 2015/copyright-software-and-document")
-    (tmp_path / "NOTICE").write_text("Original author")
-    text = build_docs.theme_text(tmp_path, "W3C")
-    assert "Original author" in text
-    assert "2015/copyright-software-and-document" in text
-    assert "W3C Software and Document Short Notice" in text
-
-
-def test_stale_theme_lock_fails_before_install(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(build_docs, "THEME", tmp_path)
-    (tmp_path / "package-lock.json").write_text(
-        '{"packages":{"":{"dependencies":{"example":"1.0.0"}},'
-        '"node_modules/example":{"version":"1.0.0","license":"MIT"}}}'
-    )
-    with pytest.raises(ValueError, match="refresh-theme"):
-        build_docs.javascript_licences("Package: example@2.0.0\nLicense: MIT", False)
-    with pytest.raises(ValueError, match="declaration"):
-        build_docs.javascript_licences("Package: example@1.0.0\nLicense: ISC", False)

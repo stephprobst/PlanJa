@@ -64,7 +64,6 @@ ALLOWED = {
     "MIT",
     "MPL-2.0",
     "PSF-2.0",
-    "W3C",
 }
 LEGACY = {
     "MIT License": "MIT",
@@ -140,12 +139,11 @@ def locked_packages() -> list[dict]:
         for pkg in python["package"]
         if not (pkg["name"] == "planja" and pkg["source"] == {"editable": "."})
     ]
-    for folder in ("frontend", "scripts/theme"):
-        npm = json.loads((ROOT / folder / "package-lock.json").read_bytes())
-        for path, pkg in npm["packages"].items():
-            if path:
-                pkg.setdefault("name", path.split("node_modules/")[-1])
-                packages.append(pkg)
+    npm = json.loads((ROOT / "frontend/package-lock.json").read_bytes())
+    for path, pkg in npm["packages"].items():
+        if path:
+            pkg.setdefault("name", path.split("node_modules/")[-1])
+            packages.append(pkg)
     return packages
 
 

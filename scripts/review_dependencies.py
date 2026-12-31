@@ -34,11 +34,7 @@ def review(base: str) -> bool:
     )
     passed = True
     licences = json.loads(os.getenv("LICENCES", "{}"))
-    for ecosystem, path in [
-        ("pip", "uv.lock"),
-        ("npm", "frontend/package-lock.json"),
-        ("npm", "scripts/theme/package-lock.json"),
-    ]:
+    for ecosystem, path in [("pip", "uv.lock"), ("npm", "frontend/package-lock.json")]:
         previous = packages(base, path)
         current = packages("HEAD", path)
         added = current - previous
