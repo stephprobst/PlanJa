@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=./.planja/config.schema.json
+card: {width: 280, height: 140}
+default_status: planned
+statuses:
+  planned: {label: Planned, color: "#64748B"}
+  active: {label: In progress, color: "#2563EB"}
+  done: {label: Done, color: "#15803D", completed: true}

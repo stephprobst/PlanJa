@@ -3,7 +3,7 @@
 ## Open the demo
 
 The demo follows a software release from design to deployment. After
-[installing PlanJa from PyPI](../README.md#install-planja), run
+[installing PlanJa from PyPI](getting-started.md), run
 
 ```sh
 planja init demo
@@ -11,7 +11,7 @@ planja run demo
 ```
 
 If you already created the demo, just run `planja run demo`. Keep the map
-open in your browser and [`demo/project.yaml`](../examples/project.yaml)
+open in your browser and [`demo/project.yaml`](https://github.com/stephprobst/PlanJa/blob/main/examples/project.yaml)
 open in your editor.
 
 Click **Deploy to production**. Under **Depends on**, follow the link to
@@ -64,7 +64,7 @@ Check the message above the map, fix the file and save again.
 ## Adapt the cards
 
 To filter work by launch phase, define a custom field. In
-[`demo/config.yaml`](../examples/config.yaml), add this entry under
+[`demo/config.yaml`](https://github.com/stephprobst/PlanJa/blob/main/examples/config.yaml), add this entry under
 `fields`, aligned with `owner`.
 
 ```yaml

@@ -40,6 +40,29 @@ The demo lives in a folder Git ignores. Run `init` only once. After changing
 the frontend, run `npm run build --prefix frontend` and reload the browser.
 Restart the server after changing Python code.
 
+## Build the documentation
+
+After building the frontend, run these commands from the repository root.
+
+```sh
+uv run --locked --group docs python scripts/build_docs.py
+python -m http.server --bind 127.0.0.1 --directory site 3000
+```
+
+Open [the local site](http://127.0.0.1:3000/). Edit the pages in `docs/`
+and the navigation in `zensical.toml`. Run the build again to see changes.
+Use the script for local builds. Running `zensical build --clean` directly
+clears the shared `.cache/` folder, including any local demo there.
+
+Run `uv run --locked planja run roadmap` to work on the public plan.
+Review every card, annotation and any `roadmap/status.md` before you commit.
+The export includes them all.
+
+In **Settings → Pages**, select **GitHub Actions** as the source once.
+The Documentation workflow checks pull requests and publishes from `main`
+after each push and successful PyPI release. Run it manually on `main`
+to refresh the release status.
+
 ## Build a package
 
 After building the frontend and running `uv sync --locked`, run
