@@ -99,23 +99,27 @@ when to publish.
 1. Run `python scripts/check_release_age.py`. It checks the locked files,
    release dates and declared licences against PyPI and npm. CI lists
    added versions with their licences and reports removed versions.
-2. Review the changed packages, including indirect ones. Compare their
-   licence files, notices and bundled code with the previous releases.
-   Ask a maintainer to review unfamiliar terms. Record the evidence in the
-   pull request. If a licence declaration is missing or unclear, verify the
-   terms in the package before adding an entry to `REVIEWED` in
-   `scripts/check_release_age.py`. Use the package key from CI and the
-   original declaration. Use `""` for a missing declaration.
-3. Run `npm ci --ignore-scripts --prefix frontend` and
+2. Run `npm ci --ignore-scripts --prefix frontend` and
    `npm run build --prefix frontend`. The build regenerates
    [THIRD_PARTY.md](https://github.com/stephprobst/PlanJa/blob/main/THIRD_PARTY.md)
-   and embeds it in the standalone viewer. Commit any changes to the file.
-   Keep it with copies of PlanJa.
+   and embeds it in the standalone viewer. Keep the notices with copies
+   of PlanJa.
+3. Review changes to licence declarations and notices, including those of
+   indirect dependencies. Check what terms apply to any code, fonts or
+   other assets you start distributing. Investigate missing or conflicting
+   notices and ask a maintainer about unfamiliar terms. Commit the updated
+   notices and record significant findings in the pull request.
 
-The documentation build copies the [website notices](third-party.md)
-from the Zensical theme installed through `uv.lock`. It uses the theme’s
-own list of JavaScript libraries, which can omit indirect dependencies
-and full licence texts.
+If a declaration is missing or unclear, check the licence in that package
+version before adding an entry to `REVIEWED` in `scripts/check_release_age.py`.
+Use the package key from CI and the original declaration. Use `""` for a
+missing declaration.
+
+When `zensical-ui` changes, check the theme’s bundled JavaScript and notices.
+Update the additional [website notices](third-party.md) in
+`docs/third-party.md`, remove any terms the theme now supplies and update
+the version in the heading. [Build the site](#build-the-documentation)
+to check the published notices.
 
 ### Urgent security fixes
 
@@ -145,11 +149,14 @@ version in CI on Linux and run `uv run --locked python -m scripts.sbom`.
 This repeats the registry checks locally. CI reuses the results.
 
 Each GitHub release includes a CycloneDX software bill of materials
-(SBOM) from `dist/sbom/`. It covers the Python wheel's runtime dependencies
-across platforms, npm's production dependency tree and the embedded
-Excalifont files. It can include unused packages. Build tools and the
-documentation site have separate notices. PyPI receives the wheel and
-source archive.
+(SBOM) from `dist/sbom/`. It covers the wheel’s Python dependencies across
+platforms, npm’s production export and the embedded Excalifont files.
+The npm export can include unused packages and omit type definitions.
+The release check verifies that each npm package contributing JavaScript
+to the viewer appears in both the notices and the SBOM.
+If a development dependency enters the viewer, review its terms and move
+it to production dependencies or remove the import. PyPI receives the
+wheel and source archive.
 
 ## Submit a change
 
