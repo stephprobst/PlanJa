@@ -1,10 +1,14 @@
 # yaml-language-server: $schema=./.planja/project.schema.json
-Export:
-  title: Export an interactive map
-  description: Save the map as one HTML file that works offline.
+
+Roadmap:
+  title: Create the Roadmap
+  description: Create a development roadmap for PlanJa that can also be used as demo.
   status: done
-Pages:
-  title: Publish the roadmap
-  description: Show the exported map in the PlanJa documentation.
-  status: active
-  depends_on: [Export]
+  badges:
+    - human_only
+AI_first:
+  title: Agents files update automatically
+  description: Make sure agents.md files update automatically when running the tool (if it exists).
+  status: planned
+  depends_on:
+    - Roadmap
