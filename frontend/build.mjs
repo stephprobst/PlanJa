@@ -10,6 +10,11 @@ const script = scripts[0].code
 const css = styles[0].source
 const license = readFileSync('../LICENSE', 'utf8')
 const notices = readFileSync('../docs/licenses/frontend.txt', 'utf8')
+const font = readFileSync('src/excalifont/LICENSE', 'utf8')
+const credits = (notices + '\n\n' + font).replace(/<\/script/gi, '<\\/script')
+const licenses = `<script type="text/plain" id="licenses">${credits}</script>`
+const index = '../src/planja/static/index.html'
+writeFileSync(index, readFileSync(index, 'utf8').replace('</body>', () => licenses + '\n</body>'))
 const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -24,7 +29,8 @@ const html = `<!doctype html>
 <noscript>Enable JavaScript to explore this map.</noscript>
 <script type="application/json" id="planja-data"><!--PLANJA_DATA--></script>
 <script type="module">${script.replace(/<\/script/gi, '<\\/script')}</script>
-<script type="text/plain" id="licenses">${license}\n${notices.replace(/<\/script/gi, '<\\/script')}</script>
+<script type="text/plain">${license}</script>
+${licenses}
 </body>
 </html>`
 writeFileSync('../src/planja/static/standalone.html', html)

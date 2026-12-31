@@ -44,6 +44,7 @@ export function Toolbar({
 
   useEffect(() => {
     function keyboard(e: KeyboardEvent) {
+      if (e.target instanceof Element && e.target.closest('dialog')) return
       if (!unavailable && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         search.current?.focus()

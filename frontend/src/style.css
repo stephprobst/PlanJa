@@ -247,6 +247,39 @@ button.primary[aria-expanded='true'] {
 .navigation {
   left: 20px;
 }
+.licence-link {
+  position: absolute;
+  z-index: 6;
+  bottom: 0;
+  right: 12px;
+  min-height: 20px;
+  font-size: 11px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  background: var(--bg);
+}
+.licences {
+  margin: auto;
+  width: min(760px, 94vw);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+}
+.licences::backdrop {
+  background: rgb(15 23 42 / 45%);
+}
+.licences > div {
+  padding: 10px 12px 10px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.licences pre {
+  max-height: 70dvh;
+  overflow: auto;
+  padding: 20px;
+  font: 13px/1.55 ui-monospace, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .navigation button:nth-child(2) {
   min-width: 55px;
   font-variant-numeric: tabular-nums;

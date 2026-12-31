@@ -7,7 +7,6 @@ export default defineConfig({
   plugins: [
     tailwindcss(),
     license({
-      banner: { content: { file: 'src/excalifont/LICENSE' }, commentStyle: 'ignored' },
       thirdParty: {
         output: '../docs/licenses/frontend.txt',
         multipleVersions: true,

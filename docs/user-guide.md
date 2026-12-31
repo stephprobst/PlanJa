@@ -105,6 +105,8 @@ planja export demo --output plan.html
 
 Send `plan.html` to anyone who needs the map. They can open it in a browser
 without installing PlanJa or connecting to the internet.
+Select **Third-party licences** at the bottom right of the map to read
+the viewer’s licence notices. This also works offline.
 
 The command includes **all cards, annotations and the full contents of
 `status.md`** when present. Review them before sharing. Fields marked
