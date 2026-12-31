@@ -26,7 +26,7 @@ classifiers = [
   "Topic :: Office/Business :: Scheduling",
 ]
 license = "MIT"
-license-files = ["LICENSE", "THIRD_PARTY.md"]
+license-files = ["LICENSE", "docs/licenses/frontend.txt", "docs/licenses/pypi.txt"]
 requires-python = ">=3.12"
 dependencies = [
   "fastapi==0.168.4",
@@ -67,8 +67,20 @@ dev = [
   "ruff==0.17.8",
   "ty==1.5.0",
 ]
+licenses = ["pip-licenses==6.0.2"]
+# Include the Windows runtime dependency in packages built on Linux.
+windows = ["colorama"]
 docs = [
   "zensical==0.1.7",
+]
+
+[tool.pip-licenses]
+format = "plain-vertical"
+with-license-file = true
+allow-only = [
+  "MIT", "MIT License", "BSD License", "BSD-2-Clause", "BSD-3-Clause",
+  "Apache-2.0", "ISC License", "ISC License (ISCL)", "PSF-2.0",
+  "Mozilla Public License 2.0 (MPL 2.0)",
 ]
 
 [tool.uv]

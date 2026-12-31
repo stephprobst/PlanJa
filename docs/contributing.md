@@ -93,12 +93,13 @@ lockfile change. Remove the entry when the wait ends.
 
 Keep all runtime dependency versions in `pyproject.toml` in sync with
 `uv.lock`, including indirect dependencies.
-Wheel installers use the versions in `pyproject.toml`. Review the licences
-and run `uv run python scripts/notices.py` to update the bundled notices.
+Wheel installers use the versions in `pyproject.toml`.
 
-Keep [THIRD_PARTY.md](https://github.com/stephprobst/PlanJa/blob/main/THIRD_PARTY.md)
-with copies of PlanJa. The [website notices](third-party.md) also include
-the licences from the installed Zensical theme.
+Run `npm ci --ignore-scripts --prefix frontend` and
+`npm run build --prefix frontend` after changing either lockfile.
+The build generates the [third-party notices](third-party.md) in
+`docs/licenses/`. Git ignores these files. If a licence is missing or
+unfamiliar, the build stops and names the dependency for review.
 
 ## Submit a change
 

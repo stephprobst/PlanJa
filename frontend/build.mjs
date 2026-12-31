@@ -9,7 +9,7 @@ if (scripts.length !== 1 || styles.length !== 1) throw new Error('Expected one s
 const script = scripts[0].code
 const css = styles[0].source
 const license = readFileSync('../LICENSE', 'utf8')
-const notices = readFileSync('../THIRD_PARTY.md', 'utf8')
+const notices = readFileSync('../docs/licenses/frontend.txt', 'utf8')
 const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -24,7 +24,7 @@ const html = `<!doctype html>
 <noscript>Enable JavaScript to explore this map.</noscript>
 <script type="application/json" id="planja-data"><!--PLANJA_DATA--></script>
 <script type="module">${script.replace(/<\/script/gi, '<\\/script')}</script>
-<script type="text/plain" id="licenses">${license}\n${notices}</script>
+<script type="text/plain" id="licenses">${license}\n${notices.replace(/<\/script/gi, '<\\/script')}</script>
 </body>
 </html>`
 writeFileSync('../src/planja/static/standalone.html', html)

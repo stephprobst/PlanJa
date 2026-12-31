@@ -42,7 +42,10 @@ def test_export_includes_status_and_only_public_data(tmp_path: Path) -> None:
     assert {p: p.read_bytes() for p in project.rglob("*") if p.is_file()} == before
     html = output.read_text(encoding="utf-8")
     assert "<style>" in html and '<script type="module">' in html
-    assert "default-src 'none'" in html and "Third-party notices" in html
+    assert "default-src 'none'" in html
+    notices = Path(__file__).parents[1] / "docs/licenses/frontend.txt"
+    text = notices.read_text(encoding="utf-8").strip()
+    assert text and text in html
     assert "</ScRiPt>" not in html
     data = snapshot(html)
     assert data["settings"]["locked"] and data["settings"]["statusOpen"]
