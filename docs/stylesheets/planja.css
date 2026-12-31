@@ -1,0 +1,132 @@
+/* Follow the blue in the PlanJa logo. */
+:root {
+  --md-text-font: system-ui, sans-serif;
+  --md-typeset-color: #334155;
+  --md-typeset-a-color: #294fcf;
+  --md-accent-fg-color: #1c3da9;
+  --planja-ink: #14223b;
+  --planja-line: #e1e7f0;
+}
+
+.md-header, .md-typeset :is(h1, h2, h3, strong) {
+  color: var(--planja-ink);
+}
+
+.md-typeset h1 {
+  font-size: 2.1em;
+  letter-spacing: -.035em;
+  margin-bottom: .75em;
+  text-wrap: balance;
+}
+
+.md-typeset a {
+  text-underline-offset: .16em;
+}
+
+.md-typeset pre > code, .md-typeset p > img {
+  border: 1px solid var(--planja-line);
+  border-radius: .5rem;
+}
+
+/* Roadmap is a separate destination after the guides. */
+.md-nav__item:has(> a > .lucide-map) {
+  border-top: 1px solid var(--planja-line);
+  margin-top: .8rem;
+  padding-top: .6rem;
+}
+
+.md-nav__link:has(> .lucide-map) {
+  color: var(--md-typeset-a-color);
+  font-weight: 600;
+  align-items: center;
+  gap: .45rem;
+}
+
+.md-nav__link svg.lucide-map {
+  width: 1.2em;
+  height: 1.2em;
+}
+
+.md-typeset .planja-intro {
+  padding-bottom: 1.6rem;
+  border-bottom: 1px solid var(--planja-line);
+  text-wrap: pretty;
+}
+
+.planja-intro h1 {
+  font-size: clamp(1.55rem, 2.55vw, 1.8rem);
+  line-height: 1.15;
+  margin-bottom: .45em;
+}
+
+.planja-intro em {
+  color: #52627b;
+  font-size: 1.06em;
+}
+
+.planja-intro p:last-child {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .55rem;
+  margin: 1.1rem 0 0;
+}
+
+.md-typeset .md-button {
+  border-radius: .45rem;
+  background: #ecf1ff;
+  color: var(--md-typeset-a-color);
+}
+
+.md-typeset .md-button--primary {
+  background: #3056db;
+  color: white;
+}
+
+.md-typeset .md-button:is(:hover, :focus-visible) {
+  background: var(--md-accent-fg-color);
+  color: white;
+  opacity: 1;
+}
+
+.planja-intro + h2 + p {
+  max-width: 68ch;
+}
+
+.md-typeset .planja-guides ul {
+  list-style: none;
+  margin: 1.2rem 0 1.6rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 1rem 1.5rem;
+}
+
+.md-typeset .planja-guides ul li {
+  margin: 0;
+  padding: 0;
+  font-size: .95em;
+}
+
+.planja-guides li > a:first-child {
+  display: block;
+  width: fit-content;
+  font-size: 1.08em;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.planja-guides li > a:first-child:hover {
+  text-decoration: underline;
+}
+
+.planja-guides + p {
+  color: #52627b;
+  font-size: .88em;
+}
+
+/* Give the introduction a small example when there's room beside it. */
+@media (min-width: 56em) {
+  .planja-intro {
+    background: url("../dependencies.svg") right 40% / 35% auto no-repeat;
+    padding-right: 37%;
+  }
+}
