@@ -1,5 +1,6 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { build } from 'vite'
+import tailwind from 'tailwindcss/package.json' with { type: 'json' }
 
 // Both the browser and CLI fill in the same self-contained, offline viewer.
 const { output } = await build()
@@ -9,7 +10,22 @@ if (scripts.length !== 1 || styles.length !== 1) throw new Error('Expected one s
 const script = scripts[0].code
 const css = styles[0].source
 const license = readFileSync('../LICENSE', 'utf8')
-const notices = readFileSync('../docs/licenses/frontend.txt', 'utf8')
+// Rollup sees JavaScript imports, but Tailwind enters the viewer through CSS.
+const jsNotices = readFileSync('../.cache/frontend-js.txt', 'utf8')
+const tailwindFile = new URL('LICENSE', import.meta.resolve('tailwindcss/package.json'))
+const notices = `${jsNotices}
+
+---
+
+Name: ${tailwind.name}
+Version: ${tailwind.version}
+License: ${tailwind.license}
+License Text:
+===
+
+${readFileSync(tailwindFile, 'utf8')}`
+mkdirSync('../docs/licenses', { recursive: true })
+writeFileSync('../docs/licenses/frontend.txt', notices)
 const font = readFileSync('src/excalifont/LICENSE', 'utf8')
 const credits = (notices + '\n\n' + font).replace(/<\/script/gi, '<\\/script')
 const licenses = `<script type="text/plain" id="licenses">${credits}</script>`
