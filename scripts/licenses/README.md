@@ -11,6 +11,7 @@ The [frontend build](../notices.py) adds these notices to [THIRD_PARTY.md](../..
 | --- | --- |
 | [dom-to-image.txt](dom-to-image.txt) | `html-to-image` reuses code from [dom-to-image](https://github.com/tsayen/dom-to-image/blob/2.6.0/LICENSE). |
 | [jquery.txt](jquery.txt) | `extend` adapts the `extend` function from [jQuery](https://github.com/jquery/jquery/blob/1.6.1/MIT-LICENSE.txt). |
+| [markdown-rs.txt](markdown-rs.txt) | `micromark-util-edit-map` and `micromark-extension-gfm-table` port [EditMap](https://github.com/wooorm/markdown-rs/blob/1506572f/src/util/edit_map.rs) from [markdown-rs](https://github.com/wooorm/markdown-rs/blob/1506572f/license). |
 
 ## Documentation site
 

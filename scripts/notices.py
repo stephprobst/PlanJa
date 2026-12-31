@@ -3,24 +3,34 @@
 import json
 import re
 import sys
+import tomllib
+from base64 import b64encode
 from collections import defaultdict
 from pathlib import Path
 from textwrap import dedent
 
-from scripts.check_dependencies import npm_packages
+from scripts.check_dependencies import licence, npm_packages, package_key
 
 frontend = Path("frontend")
-# These build tools can add styles, helpers or polyfills to the browser bundle.
-generators = {"tailwindcss", "vite", "esbuild", "rollup"}
+# These tools can inject helpers without a module path. Tailwind appears in Vite's CSS inputs.
+generators = {"node_modules/vite", "node_modules/esbuild", "node_modules/rollup"}
+# These packages include full notices in their source as well as the root licence.
+header_licences = {"@dagrejs/graphlib": "BSD-3-Clause", "vfile": "MIT"}
+edit_map = ("markdown-rs", "markdown-rs.txt")
 upstream = {
     "extend": ("jQuery.extend", "jquery.txt"),
     "html-to-image": ("dom-to-image", "dom-to-image.txt"),
+    "micromark-util-edit-map": edit_map,
+    "micromark-extension-gfm-table": edit_map,
 }
 
 
-def read_license(path: Path, version: str) -> str:
-    if json.loads((path / "package.json").read_bytes())["version"] != version:
-        raise ValueError(f"Run npm ci to install {path.name} {version}.")
+def read_license(path: Path, package: dict) -> str:
+    installed = json.loads((path / "package.json").read_bytes())
+    if installed["version"] != package["version"]:
+        raise ValueError(f"Run npm ci to install {path.name} {package['version']}.")
+    if installed.get("license") != package.get("license"):
+        raise ValueError(f"The installed licence for {path} differs from the lockfile.")
     files = sorted(
         p
         for p in path.iterdir()
@@ -61,8 +71,42 @@ def source_notice(source: str) -> str:
     return re.sub(r"^(?:\s*\*|//) ?", "", text, flags=re.MULTILINE).strip()
 
 
-def notices(modules: list[str]) -> str:
-    packages = npm_packages((frontend / "package-lock.json").read_bytes())
+def check_assets(css: str) -> None:
+    """Vite can inline a CSS asset without listing its source as a module."""
+    fonts = frontend / "src/excalifont"
+    approved = {
+        "latin",
+        "latin-ext",
+        "greek",
+        "cyrillic",
+        "cyrillic-ext",
+        "symbols",
+        "accents",
+    }
+    if {p.stem for p in fonts.glob("*.woff2")} != approved:
+        raise ValueError("Review the Excalifont files in the source archive.")
+    expected = {
+        "data:font/woff2;base64,"
+        + b64encode((fonts / f"{name}.woff2").read_bytes()).decode()
+        for name in approved
+    }
+    # The offline viewer only uses these embedded fonts. Check the final bytes,
+    # including URLs that came from nested imports or a package's stylesheet.
+    urls = re.findall(
+        r"""url\(\s*(['"]?)(.*?)\1\s*\)""", css, re.IGNORECASE | re.DOTALL
+    )
+    for _, url in urls:
+        if url not in expected:
+            raise ValueError(f"Review the licence for the CSS asset {url[:80]}.")
+    if re.search(r"@import\b|image-set\(", css, re.IGNORECASE):
+        raise ValueError("Review the external styles or images in the viewer.")
+    if expected != {url for _, url in urls}:
+        raise ValueError("The viewer is missing an Excalifont file.")
+
+
+def browser_modules(
+    modules: list[str], packages: dict[str, dict]
+) -> dict[str, set[str]]:
     root = frontend.resolve()
     headers: dict[str, set[str]] = defaultdict(set)
     for filename in modules:
@@ -84,16 +128,58 @@ def notices(modules: list[str]) -> str:
         raise ValueError(
             "Vite reported no bundled npm modules. Check the frontend build."
         )
+    return headers
+
+
+def check_licences(packages: list[dict], declared: str) -> None:
+    """The release declaration doubles as the list of approved terms."""
+    required = {"MIT", "OFL-1.1"}  # PlanJa and Excalifont
+    approved = set(declared.split(" AND "))
+    for package in packages:
+        key = package_key(package)
+        terms = licence(key, package.get("license") or "", bundled=True)
+        if terms not in approved or " OR " in terms:
+            raise ValueError(
+                f"Review {terms} for {key} before including it in the viewer. "
+                "Check project.license in pyproject.toml."
+            )
+        required.add(terms)
+        if extra := header_licences.get(package["name"]):
+            required.add(extra)
+    if required != approved:
+        raise ValueError(
+            "Check project.license in pyproject.toml. The release needs "
+            + " AND ".join(sorted(required))
+        )
+
+
+def notices(modules: list[str], css: str) -> str:
+    packages = npm_packages((frontend / "package-lock.json").read_bytes())
+    headers = browser_modules(modules, packages)
+    check_assets(css)
+    bundled = sorted(headers.keys() | generators)
+    for key in generators:
+        if key not in packages:
+            raise ValueError(
+                f"Review the build tools. The lockfile no longer lists {key}."
+            )
+    with Path("pyproject.toml").open("rb") as file:
+        declared = tomllib.load(file)["project"]["license"]
+    check_licences([packages[key] for key in bundled], declared)
     groups: dict[str, list[str]] = defaultdict(list)
-    for key, package in packages.items():
+    for key in bundled:
+        package = packages[key]
         name = package["name"]
-        if package.get("dev") and name not in generators:
-            continue
         version = package["version"]
-        text = read_license(frontend / key, version)
+        text = read_license(frontend / key, package)
         for header in sorted(headers.get(key, set())):
-            if header not in text:
-                text += "\n\n" + header
+            if header in text:
+                continue
+            if name not in header_licences:
+                raise ValueError(
+                    f"Review the additional licence in {key} and update header_licences."
+                )
+            text += "\n\n" + header
         # The ports still contain upstream code, but omit the original credits.
         if name in upstream:
             original, filename = upstream[name]
@@ -136,5 +222,5 @@ def notices(modules: list[str]) -> str:
 
 
 if __name__ == "__main__":
-    text = notices(json.load(sys.stdin))
+    text = notices(**json.load(sys.stdin.buffer))
     Path("THIRD_PARTY.md").write_text(text, encoding="utf-8", newline="\n")

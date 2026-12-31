@@ -92,8 +92,10 @@ jobs:
       - name: Check the documentation and roadmap
         if: runner.os == 'Linux' && github.event_name == 'pull_request' && github.base_ref == 'main'
         run: uv run --locked --group docs python scripts/build_docs.py
-      - name: Build the package
-        run: uv build --no-build-isolation
+      - name: Build and check both release archives
+        run: |
+          uv build --no-build-isolation
+          uv run --locked python scripts/check_archives.py
       - name: Save the wheel and source archive for release
         if: inputs.release && runner.os == 'Linux'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

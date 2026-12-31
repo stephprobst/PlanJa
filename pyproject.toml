@@ -25,7 +25,7 @@ classifiers = [
   "Programming Language :: Python :: 3",
   "Topic :: Office/Business :: Scheduling",
 ]
-# PlanJa uses MIT. Both archives also contain browser code and Excalifont.
+# The viewer build checks these terms against PlanJa (MIT), bundled code and Excalifont.
 license = "MIT AND ISC AND BSD-3-Clause AND OFL-1.1"
 license-files = ["LICENSE", "THIRD_PARTY.md"]
 requires-python = ">=3.12"

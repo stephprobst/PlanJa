@@ -175,9 +175,9 @@ def test_python_licence_variants() -> None:
 
 
 def test_mpl_in_browser_requires_review() -> None:
-    assert deps.licence("npm/example@1", "MPL-2.0", dev=True) == "MPL-2.0"
+    assert deps.licence("npm/example@1", "MPL-2.0") == "MPL-2.0"
     with pytest.raises(ValueError, match="source distribution"):
-        deps.licence("npm/example@1", "MPL-2.0")
+        deps.licence("npm/example@1", "MPL-2.0", bundled=True)
 
 
 @pytest.mark.parametrize("registry, other", [("npm", "pypi"), ("pypi", "npm")])

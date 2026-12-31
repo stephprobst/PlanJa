@@ -6,6 +6,7 @@ import { build, normalizePath } from 'vite'
 // The JavaScript chunk alone omits stylesheets.
 let stylesheets = []
 const { output } = await build({
+  publicDir: false,
   plugins: [{
     name: 'planja-stylesheets',
     generateBundle() {
@@ -17,15 +18,26 @@ const { output } = await build({
 const scripts = output.filter((item) => item.type === 'chunk')
 const styles = output.filter((item) => item.fileName.endsWith('.css'))
 if (scripts.length !== 1 || styles.length !== 1) throw new Error('Expected one script and one stylesheet')
+// Other assets would also break the offline export.
+for (const item of output) {
+  if (item.type === 'asset' && item !== styles[0] && item.fileName !== 'index.html') {
+    throw new Error('Review the licence and offline use of ' + item.fileName)
+  }
+}
 const script = scripts[0].code
 const css = styles[0].source
-// Read licence headers before minification strips them from the shipped code.
-const modules = Object.entries(scripts[0].modules)
-  .filter(([id, info]) => info.renderedLength && !id.startsWith('\0') && id.includes('/node_modules/'))
-  .map(([id]) => id.split('?')[0])
+// Vite reports the source files that contributed code after tree shaking.
+const modules = []
+for (const [id, info] of Object.entries(scripts[0].modules)) {
+  if (!info.renderedLength || id.startsWith('\0')) continue
+  if (!/\.[cm]?[jt]sx?$/.test(id)) throw new Error('Review the asset imported by JavaScript from ' + id)
+  if (id.includes('/node_modules/')) modules.push(id)
+}
 if (!modules.length || !stylesheets.length) throw new Error('Check the viewer’s JavaScript and CSS imports')
 execFileSync('uv', ['run', '--no-project', 'python', '-m', 'scripts.notices'], {
-  cwd: '..', input: JSON.stringify([...modules, ...stylesheets]), stdio: ['pipe', 'inherit', 'inherit'],
+  cwd: '..',
+  input: JSON.stringify({ modules: [...modules, ...stylesheets], css }),
+  stdio: ['pipe', 'inherit', 'inherit'],
 })
 const license = readFileSync('../LICENSE', 'utf8')
 const notices = readFileSync('../THIRD_PARTY.md', 'utf8')

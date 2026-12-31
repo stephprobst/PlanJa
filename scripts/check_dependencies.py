@@ -87,7 +87,7 @@ def python_licence(info: dict) -> str:
     )
 
 
-# Review new terms once, regardless of how many packages declare them.
+# These terms cover installation. The viewer build checks redistribution separately.
 ALLOWED = {
     "0BSD",
     "Apache-2.0",
@@ -118,14 +118,14 @@ def package_key(pkg: dict) -> str:
     return f"{registry}/{pkg['name']}@{pkg['version']}"
 
 
-def licence(key: str, raw: str, *, dev: bool = False) -> str:
+def licence(key: str, raw: str, *, bundled: bool = False) -> str:
     value = REVIEWED.get((key, raw), raw)
     if not value:
         raise ValueError("Missing licence declaration.")
     if key.startswith("pypi/"):
         value = LEGACY.get(value, value)
     # Shipping MPL code in minified JavaScript needs a source distribution plan.
-    if value == "MPL-2.0" and key.startswith("npm/") and not dev:
+    if bundled and value == "MPL-2.0":
         raise ValueError(
             "Review source distribution for this MPL-2.0 browser dependency."
         )
@@ -202,7 +202,7 @@ def check(pkg: dict, now: datetime) -> str:
                 f"Release is too new. Try again at {eligible.isoformat()}."
             )
         print(f"Security exception for {key} until {eligible.isoformat()}.")
-    return licence(key, raw, dev=pkg.get("dev", False))
+    return licence(key, raw)
 
 
 def verify(packages: list[dict]) -> dict[str, str]:

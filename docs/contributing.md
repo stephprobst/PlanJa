@@ -70,9 +70,11 @@ After building the frontend and running `uv sync --locked`, run
 
 ```sh
 uv build --no-build-isolation
+uv run --locked python scripts/check_archives.py
 ```
 
-The `dist` folder now contains a source archive and a Python wheel.
+The check opens the source archive and Python wheel in `dist`. It compares
+their licence declarations, notices and offline viewer with the local build.
 The wheel includes the browser interface and pins the Python dependencies.
 To install it, use the actual filename from `dist` in the following command.
 
@@ -92,31 +94,37 @@ versions in `pyproject.toml` to `uv.lock`, including indirect dependencies.
 The wheel pins these versions and includes the viewer. Users get fixes
 when they install a PlanJa release that includes them.
 
-1. Run `python scripts/check_dependencies.py` to check package files,
-   release dates and licences against PyPI and npm. CI runs this check when
-   dependency files or the policy change and before each release. On pull
-   requests, it lists added versions with their licences and reports removals.
+1. Run `python scripts/check_dependencies.py`. It checks the files, release
+   dates and declared licences of all locked packages against PyPI and npm.
+   CI runs it when dependency files or the policy change and before each release.
 2. Run `npm ci --ignore-scripts --prefix frontend` and
-   `npm run build --prefix frontend`. The build updates
-   [THIRD_PARTY.md](https://github.com/stephprobst/PlanJa/blob/main/THIRD_PARTY.md)
-   and embeds it in the viewer. Keep the notices with copies of PlanJa.
-3. Review the code, CSS, fonts and other assets the viewer now ships.
-   Include indirect dependencies and check for credits from earlier projects
-   when a package copies or adapts code. Keep any missing upstream notices
-   in `scripts/licenses/` and link them to the package in `scripts/notices.py`.
-4. Update `license` in `pyproject.toml` if the terms for the files in the
-   wheel or source archive change. PlanJa’s own code uses MIT. Some bundled
-   files have other terms. Python dependencies install separately.
-5. Commit the generated notices with the update. Explain any unusual terms
-   or missing credits in the pull request.
+   `npm run build --prefix frontend`. Review the changes to
+   [THIRD_PARTY.md](https://github.com/stephprobst/PlanJa/blob/main/THIRD_PARTY.md).
+   The notices cover the code and styles Vite includes, tools that add helpers,
+   and the embedded fonts. Python packages install separately.
+3. Check the changed packages for copied code, extra terms and credits in
+   source headers or readme files. Record extra licences found in source
+   headers in `header_licences` in `scripts/notices.py`. If a package leaves out a required notice,
+   [keep the original text and its source](https://github.com/stephprobst/PlanJa/blob/main/scripts/licenses/README.md)
+   and link it to the package in `scripts/notices.py`.
+4. Commit the generated notices with the update. Explain any new terms or
+   exceptions in the pull request.
 
-If the viewer imports JavaScript or CSS from a development dependency, the
-build stops for review. Move the package to `dependencies` or remove the
-import. The build already accounts for Tailwind’s styles.
+### When a check asks for review
 
-For missing or unclear declarations, check that release’s licence before
-adding it to `REVIEWED` in `scripts/check_dependencies.py`. Use the package
-ID from CI and the original declaration. Use `""` for a missing declaration.
+- **Missing or unclear licence.** Read the licence for that release. Record
+  the package ID, original declaration and verified licence in `REVIEWED` in
+  `scripts/check_dependencies.py`. Use `""` for a missing declaration.
+- **New or removed licence in the viewer.** The `license` field in
+  `pyproject.toml` lists the terms approved for distribution. Before changing
+  it, check what you must include with each copy, such as credits or source
+  code. Update any extra terms in `scripts/notices.py`, rebuild the viewer
+  and [check both archives](#build-a-package).
+- **New asset or development dependency.** Check where it comes from and
+  whether the viewer needs it. Move runtime packages to `dependencies`.
+  The build already accounts for Tailwind styles and the Excalifont files.
+  For new fonts or images, add their notices and update the asset check.
+  Test that the HTML export still works offline.
 
 When `zensical-ui` changes, review the theme’s JavaScript and bundled notices.
 Update the terms in `scripts/licenses/theme/` and the [additional notices](third-party.md)
